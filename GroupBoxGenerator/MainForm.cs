@@ -260,5 +260,15 @@ namespace GroupBoxGenerator
         {
 
         }
+
+        private void BtnRendering_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void BtnGenerator_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }

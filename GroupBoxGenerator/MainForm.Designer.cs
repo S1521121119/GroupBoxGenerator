@@ -52,11 +52,10 @@
             this.pnlInformation = new System.Windows.Forms.Panel();
             this.txtTextContent = new System.Windows.Forms.TextBox();
             this.btnAnalysis = new System.Windows.Forms.Button();
-            this.btnClear = new System.Windows.Forms.Button();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
             this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
             this.flowLayoutPanel1 = new System.Windows.Forms.FlowLayoutPanel();
-            this.dgvProperty = new System.Windows.Forms.DataGridView();
+            this.dgvValueProperty = new System.Windows.Forms.DataGridView();
             this.tableLayoutPanel2 = new System.Windows.Forms.TableLayoutPanel();
             this.flowLayoutPanel2 = new System.Windows.Forms.FlowLayoutPanel();
             this.btnGenerator = new System.Windows.Forms.Button();
@@ -64,6 +63,11 @@
             this.tbAnalysisResult = new System.Windows.Forms.TabControl();
             this.tpConfig = new System.Windows.Forms.TabPage();
             this.tpPreview = new System.Windows.Forms.TabPage();
+            this.lstKeyList = new System.Windows.Forms.ListBox();
+            this.tableLayoutPanel3 = new System.Windows.Forms.TableLayoutPanel();
+            this.txtSectionName = new System.Windows.Forms.TextBox();
+            this.txtSectionComment = new System.Windows.Forms.TextBox();
+            this.btnRendering = new System.Windows.Forms.Button();
             this.msMenu.SuspendLayout();
             this.tsStatus.SuspendLayout();
             this.tlpMain.SuspendLayout();
@@ -80,11 +84,12 @@
             this.splitContainer1.SuspendLayout();
             this.tableLayoutPanel1.SuspendLayout();
             this.flowLayoutPanel1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.dgvProperty)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvValueProperty)).BeginInit();
             this.tableLayoutPanel2.SuspendLayout();
             this.flowLayoutPanel2.SuspendLayout();
             this.tbAnalysisResult.SuspendLayout();
             this.tpConfig.SuspendLayout();
+            this.tableLayoutPanel3.SuspendLayout();
             this.SuspendLayout();
             // 
             // msMenu
@@ -299,7 +304,6 @@
             // 
             // btnAnalysis
             // 
-            this.btnAnalysis.Dock = System.Windows.Forms.DockStyle.Top;
             this.btnAnalysis.Location = new System.Drawing.Point(3, 3);
             this.btnAnalysis.Name = "btnAnalysis";
             this.btnAnalysis.Size = new System.Drawing.Size(75, 23);
@@ -307,15 +311,6 @@
             this.btnAnalysis.Text = "Analysis";
             this.btnAnalysis.UseVisualStyleBackColor = true;
             this.btnAnalysis.Click += new System.EventHandler(this.BtnAnalysis_Click);
-            // 
-            // btnClear
-            // 
-            this.btnClear.Location = new System.Drawing.Point(3, 32);
-            this.btnClear.Name = "btnClear";
-            this.btnClear.Size = new System.Drawing.Size(75, 23);
-            this.btnClear.TabIndex = 2;
-            this.btnClear.Text = "Clear";
-            this.btnClear.UseVisualStyleBackColor = true;
             // 
             // splitContainer1
             // 
@@ -352,7 +347,6 @@
             // flowLayoutPanel1
             // 
             this.flowLayoutPanel1.Controls.Add(this.btnAnalysis);
-            this.flowLayoutPanel1.Controls.Add(this.btnClear);
             this.flowLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.flowLayoutPanel1.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
             this.flowLayoutPanel1.Location = new System.Drawing.Point(282, 3);
@@ -360,15 +354,15 @@
             this.flowLayoutPanel1.Size = new System.Drawing.Size(81, 356);
             this.flowLayoutPanel1.TabIndex = 5;
             // 
-            // dgvProperty
+            // dgvValueProperty
             // 
-            this.dgvProperty.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.dgvProperty.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.dgvProperty.Location = new System.Drawing.Point(3, 3);
-            this.dgvProperty.Name = "dgvProperty";
-            this.dgvProperty.RowTemplate.Height = 24;
-            this.dgvProperty.Size = new System.Drawing.Size(388, 289);
-            this.dgvProperty.TabIndex = 0;
+            this.dgvValueProperty.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.dgvValueProperty.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.dgvValueProperty.Location = new System.Drawing.Point(128, 95);
+            this.dgvValueProperty.Name = "dgvValueProperty";
+            this.dgvValueProperty.RowTemplate.Height = 24;
+            this.dgvValueProperty.Size = new System.Drawing.Size(257, 191);
+            this.dgvValueProperty.TabIndex = 0;
             // 
             // tableLayoutPanel2
             // 
@@ -388,6 +382,7 @@
             // flowLayoutPanel2
             // 
             this.flowLayoutPanel2.Controls.Add(this.btnGenerator);
+            this.flowLayoutPanel2.Controls.Add(this.btnRendering);
             this.flowLayoutPanel2.Dock = System.Windows.Forms.DockStyle.Fill;
             this.flowLayoutPanel2.FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft;
             this.flowLayoutPanel2.Location = new System.Drawing.Point(3, 3);
@@ -403,6 +398,7 @@
             this.btnGenerator.TabIndex = 0;
             this.btnGenerator.Text = "Generator";
             this.btnGenerator.UseVisualStyleBackColor = true;
+            this.btnGenerator.Click += new System.EventHandler(this.BtnGenerator_Click);
             // 
             // rtxLogBox
             // 
@@ -429,7 +425,7 @@
             // 
             // tpConfig
             // 
-            this.tpConfig.Controls.Add(this.dgvProperty);
+            this.tpConfig.Controls.Add(this.tableLayoutPanel3);
             this.tpConfig.Location = new System.Drawing.Point(4, 22);
             this.tpConfig.Name = "tpConfig";
             this.tpConfig.Padding = new System.Windows.Forms.Padding(3);
@@ -447,6 +443,63 @@
             this.tpPreview.TabIndex = 1;
             this.tpPreview.Text = "Preview";
             this.tpPreview.UseVisualStyleBackColor = true;
+            // 
+            // lstKeyList
+            // 
+            this.lstKeyList.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lstKeyList.FormattingEnabled = true;
+            this.lstKeyList.ItemHeight = 12;
+            this.lstKeyList.Location = new System.Drawing.Point(3, 95);
+            this.lstKeyList.Name = "lstKeyList";
+            this.lstKeyList.Size = new System.Drawing.Size(119, 191);
+            this.lstKeyList.TabIndex = 1;
+            // 
+            // tableLayoutPanel3
+            // 
+            this.tableLayoutPanel3.ColumnCount = 2;
+            this.tableLayoutPanel3.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 32.2165F));
+            this.tableLayoutPanel3.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 67.78351F));
+            this.tableLayoutPanel3.Controls.Add(this.lstKeyList, 0, 1);
+            this.tableLayoutPanel3.Controls.Add(this.dgvValueProperty, 1, 1);
+            this.tableLayoutPanel3.Controls.Add(this.txtSectionName, 0, 0);
+            this.tableLayoutPanel3.Controls.Add(this.txtSectionComment, 1, 0);
+            this.tableLayoutPanel3.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tableLayoutPanel3.Location = new System.Drawing.Point(3, 3);
+            this.tableLayoutPanel3.Name = "tableLayoutPanel3";
+            this.tableLayoutPanel3.RowCount = 2;
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 31.83391F));
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 68.16609F));
+            this.tableLayoutPanel3.Size = new System.Drawing.Size(388, 289);
+            this.tableLayoutPanel3.TabIndex = 2;
+            // 
+            // txtSectionName
+            // 
+            this.txtSectionName.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtSectionName.Location = new System.Drawing.Point(3, 3);
+            this.txtSectionName.Name = "txtSectionName";
+            this.txtSectionName.ReadOnly = true;
+            this.txtSectionName.Size = new System.Drawing.Size(119, 22);
+            this.txtSectionName.TabIndex = 2;
+            // 
+            // txtSectionComment
+            // 
+            this.txtSectionComment.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtSectionComment.Location = new System.Drawing.Point(128, 3);
+            this.txtSectionComment.Multiline = true;
+            this.txtSectionComment.Name = "txtSectionComment";
+            this.txtSectionComment.ReadOnly = true;
+            this.txtSectionComment.Size = new System.Drawing.Size(257, 86);
+            this.txtSectionComment.TabIndex = 3;
+            // 
+            // btnRendering
+            // 
+            this.btnRendering.Location = new System.Drawing.Point(243, 3);
+            this.btnRendering.Name = "btnRendering";
+            this.btnRendering.Size = new System.Drawing.Size(75, 23);
+            this.btnRendering.TabIndex = 1;
+            this.btnRendering.Text = "Rendering";
+            this.btnRendering.UseVisualStyleBackColor = true;
+            this.btnRendering.Click += new System.EventHandler(this.BtnRendering_Click);
             // 
             // MainForm
             // 
@@ -477,11 +530,13 @@
             this.tableLayoutPanel1.ResumeLayout(false);
             this.tableLayoutPanel1.PerformLayout();
             this.flowLayoutPanel1.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.dgvProperty)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvValueProperty)).EndInit();
             this.tableLayoutPanel2.ResumeLayout(false);
             this.flowLayoutPanel2.ResumeLayout(false);
             this.tbAnalysisResult.ResumeLayout(false);
             this.tpConfig.ResumeLayout(false);
+            this.tableLayoutPanel3.ResumeLayout(false);
+            this.tableLayoutPanel3.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -513,11 +568,10 @@
         private System.Windows.Forms.ToolStripMenuItem tsmiSubPanelFloating;
         private System.Windows.Forms.TextBox txtTextContent;
         private System.Windows.Forms.Button btnAnalysis;
-        private System.Windows.Forms.Button btnClear;
         private System.Windows.Forms.SplitContainer splitContainer1;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel1;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel1;
-        private System.Windows.Forms.DataGridView dgvProperty;
+        private System.Windows.Forms.DataGridView dgvValueProperty;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel2;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel2;
         private System.Windows.Forms.Button btnGenerator;
@@ -525,6 +579,11 @@
         private System.Windows.Forms.TabPage tpConfig;
         private System.Windows.Forms.TabPage tpPreview;
         private System.Windows.Forms.RichTextBox rtxLogBox;
+        private System.Windows.Forms.TableLayoutPanel tableLayoutPanel3;
+        private System.Windows.Forms.ListBox lstKeyList;
+        private System.Windows.Forms.TextBox txtSectionName;
+        private System.Windows.Forms.TextBox txtSectionComment;
+        private System.Windows.Forms.Button btnRendering;
     }
 }
 
