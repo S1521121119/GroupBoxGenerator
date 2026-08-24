@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Globalization;
 using System.Windows.Forms;
 
 namespace GroupBoxGenerator
@@ -71,9 +72,9 @@ namespace GroupBoxGenerator
         private static string BuildToolTipText(ScriptField field)
         {
             var text = "Key Name: " + (field.KeyName ?? string.Empty);
-            if (!string.IsNullOrEmpty(field.Comment))
+            if (!string.IsNullOrEmpty(field.Description))
             {
-                text += Environment.NewLine + "Comment: " + field.Comment;
+                text += Environment.NewLine + "Description: " + field.Description;
             }
             return text;
         }
@@ -93,7 +94,7 @@ namespace GroupBoxGenerator
             {
                 control = BuildCheckBox(field);
             }
-            else if (ScriptKind.Is(field.Kind, ScriptKind.Int))
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Int) || ScriptKind.Is(field.Kind, ScriptKind.Double))
             {
                 control = BuildNumericUpDown(field);
             }
@@ -141,24 +142,60 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 建出套好範圍的 NumericUpDown。腳本未指定範圍時退回 int 全範圍。
+        /// 建出套好範圍的 NumericUpDown，Int 與 Double 共用。
+        /// <para>
+        /// Double 多設 <c>DecimalPlaces</c> 與對應的 <c>Increment</c>；
+        /// 預設的 0 位會把 3.14 顯示成 3，等於退化成整數框。
+        /// </para>
         /// </summary>
         private static NumericUpDown BuildNumericUpDown(ScriptField field)
         {
-            var min = field.Min ?? int.MinValue;
-            var max = field.Max ?? int.MaxValue;
+            var places = Places(field);
+            var min = Bound(field.Min, field, false);
+            var max = Bound(field.Max, field, true);
+            if (min > max) max = min;
 
-            int content;
-            if (!int.TryParse(field.Content, out content)) content = 0;
+            decimal content;
+            if (!decimal.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out content))
+                content = 0;
             if (content < min) content = min;
             if (content > max) content = max;
 
+            var increment = 1m;
+            for (var i = 0; i < places; i++) increment /= 10m;
+
             return new NumericUpDown
             {
+                DecimalPlaces = places,
+                Increment = increment,
                 Minimum = min,
                 Maximum = max,
                 Value = content
             };
+        }
+
+        /// <summary>
+        /// 取小數位數，夾在 NumericUpDown 接受的範圍內。
+        /// </summary>
+        private static int Places(ScriptField field)
+        {
+            if (field.DecimalPlaces < 0) return 0;
+            return field.DecimalPlaces > 15 ? 15 : field.DecimalPlaces;
+        }
+
+        /// <summary>
+        /// 把腳本的邊界換成 decimal。<c>null</c> 代表無界，依型別退回安全的極值。
+        /// </summary>
+        private static decimal Bound(double? value, ScriptField field, bool upper)
+        {
+            var fallback = ScriptKind.Is(field.Kind, ScriptKind.Int)
+                ? (upper ? int.MaxValue : int.MinValue)
+                : (upper ? ScriptDefaults.UnboundedNumeric : -ScriptDefaults.UnboundedNumeric);
+
+            if (!value.HasValue || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return fallback;
+            if (value.Value <= (double)(-ScriptDefaults.UnboundedNumeric)) return -ScriptDefaults.UnboundedNumeric;
+            if (value.Value >= (double)ScriptDefaults.UnboundedNumeric) return ScriptDefaults.UnboundedNumeric;
+            return (decimal)value.Value;
         }
     }
 }

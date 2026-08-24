@@ -47,6 +47,10 @@ namespace GroupBoxGenerator
 
         /// <summary>
         /// 推導單一欄位的識別字與內容。座標留給 <see cref="ApplyLayout"/> 填。
+        /// <para>
+        /// <c>LabelText</c> 優先用 <see cref="KeyModel.Name"/>（來自註解結構的 <c>; Name:</c>），
+        /// 沒寫才退回 KeyName 拆詞。
+        /// </para>
         /// </summary>
         private static ScriptField BuildField(KeyModel key, string baseName)
         {
@@ -58,16 +62,24 @@ namespace GroupBoxGenerator
                 Kind = key.Kind.ToString(),
                 PropertyName = identifier,
                 LabelName = "lbl" + identifier,
-                LabelText = NamingHelper.ToDisplayText(key.KeyName),
+                LabelText = string.IsNullOrEmpty(key.Name) ? NamingHelper.ToDisplayText(key.KeyName) : key.Name,
                 ControlName = NamingHelper.PrefixOf(key.Kind) + identifier,
-                Comment = key.Comment ?? string.Empty,
+                Description = key.Description ?? string.Empty,
                 Content = key.Content ?? string.Empty
             };
 
-            if (key.Kind == ValueKind.Int)
+            if (KindRules.UsesRange(key.Kind))
             {
-                field.Min = key.Min;
-                field.Max = key.Max;
+                // 無界不寫 ±Infinity 而寫 null：JSON 沒有 Infinity 字面值，寫了就讀不回來。
+                field.Min = KindRules.IsDefaultMin(key.Kind, key.Min) && double.IsInfinity(key.Min)
+                    ? (double?)null : key.Min;
+                field.Max = KindRules.IsDefaultMax(key.Kind, key.Max) && double.IsInfinity(key.Max)
+                    ? (double?)null : key.Max;
+            }
+
+            if (KindRules.UsesDecimals(key.Kind))
+            {
+                field.DecimalPlaces = KindRules.DecimalPlacesOf(key.Content);
             }
 
             if (key.Kind == ValueKind.Enum)

@@ -1,0 +1,283 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace GroupBoxGenerator
+{
+    /// <summary>
+    /// ini Key 註解的結構化格式，讀寫兩個方向都在這裡。
+    /// <para>
+    /// 格式如下，區塊順序固定，除 <c>Name</c> 與 <c>Type</c> 外都是有才寫：
+    /// </para>
+    /// <code>
+    /// ; Name: Station Id
+    /// ; Description:
+    /// ;   工站編號
+    /// ; Type: Int
+    /// ; Option:{FCT|RUNIN|AFT}
+    /// ;   FCT: 功能測試
+    /// ; Min: 1
+    /// ; Max: 99
+    /// </code>
+    /// <para>
+    /// 認得出這個格式就照它走（含 <c>Type</c> 與 <c>Min</c>/<c>Max</c>），認不出來才退回值推斷。
+    /// 因此 ini → Analysis → ToPlain → ini 是穩定的：手動改過的型別不會在下一次 Analysis 被推斷蓋掉。
+    /// </para>
+    /// </summary>
+    public static class IniCommentFormat
+    {
+        /// <summary>區塊標頭。續行是「不符合這個樣式」的其餘行。</summary>
+        private static readonly Regex HeaderPattern = new Regex(
+            @"^(Name|Description|Type|Option|Min|Max)\s*:(.*)$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>從 <c>Option:</c> 的值裡抓 <c>{a|b|c}</c>。</summary>
+        private static readonly Regex OptionPattern = new Regex(@"\{([^{}]*)\}", RegexOptions.Compiled);
+
+        /// <summary>行首的 <c>;</c> 前綴，可能有多個。</summary>
+        private static readonly Regex CommentPrefix = new Regex(@"^\s*;+", RegexOptions.Compiled);
+
+        /// <summary>
+        /// 嘗試把註解當成結構化格式解析，認得出來就把內容填進 <paramref name="target"/>。
+        /// <para>
+        /// 只填註解裡實際寫了的區塊。哪些區塊缺席由回傳值說明，呼叫端據以補上推斷值與預設邊界。
+        /// </para>
+        /// </summary>
+        /// <param name="rawComments">ini 解析器給的原始註解行（含 <c>;</c> 前綴）。</param>
+        /// <param name="target">要填入的 Key。非結構化時完全不動它。</param>
+        /// <returns>解析結果，說明認不認得以及各區塊是否出現。</returns>
+        public static IniCommentParseResult Parse(IEnumerable<string> rawComments, KeyModel target)
+        {
+            var result = new IniCommentParseResult();
+
+            var lines = Strip(rawComments);
+            if (!IsStructured(lines)) return result;
+
+            result.Structured = true;
+            var blocks = SplitBlocks(lines);
+
+            string name;
+            if (blocks.TryGetValue("Name", out name)) target.Name = FirstLine(name);
+
+            string description;
+            if (blocks.TryGetValue("Description", out description)) target.Description = description.Trim();
+
+            string typeText;
+            if (blocks.TryGetValue("Type", out typeText))
+            {
+                ValueKind kind;
+                if (Enum.TryParse(FirstLine(typeText), true, out kind))
+                {
+                    target.Kind = kind;
+                    result.KindSpecified = true;
+                }
+            }
+
+            string optionText;
+            if (blocks.TryGetValue("Option", out optionText)) ApplyOptions(optionText, target);
+
+            string minText;
+            double bound;
+            if (blocks.TryGetValue("Min", out minText) && KindRules.TryParseBound(FirstLine(minText), out bound))
+            {
+                target.Min = bound;
+                result.MinSpecified = true;
+            }
+
+            string maxText;
+            if (blocks.TryGetValue("Max", out maxText) && KindRules.TryParseBound(FirstLine(maxText), out bound))
+            {
+                target.Max = bound;
+                result.MaxSpecified = true;
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 把 Key 寫成結構化註解行（含 <c>;</c> 前綴）。
+        /// </summary>
+        /// <param name="key">來源 Key。</param>
+        /// <returns>註解行，順序即輸出順序。</returns>
+        public static IEnumerable<string> Emit(KeyModel key)
+        {
+            var lines = new List<string>();
+
+            lines.Add("; Name: " + (key.Name ?? string.Empty));
+
+            if (!string.IsNullOrEmpty(key.Description))
+            {
+                lines.Add("; Description:");
+                foreach (var line in SplitLines(key.Description)) lines.Add(";   " + line);
+            }
+
+            lines.Add("; Type: " + key.Kind);
+
+            if (KindRules.UsesOptions(key.Kind) && key.Options != null && key.Options.Count > 0)
+            {
+                lines.Add("; Option:{" + string.Join("|", key.Options) + "}");
+                foreach (var option in key.Options)
+                {
+                    string description;
+                    if (key.OptionDescriptions == null || !key.OptionDescriptions.TryGetValue(option, out description))
+                        description = string.Empty;
+                    lines.Add(";   " + option + ": " + description);
+                }
+            }
+
+            if (KindRules.UsesRange(key.Kind))
+            {
+                if (!KindRules.IsDefaultMin(key.Kind, key.Min)) lines.Add("; Min: " + KindRules.FormatBound(key.Min));
+                if (!KindRules.IsDefaultMax(key.Kind, key.Max)) lines.Add("; Max: " + KindRules.FormatBound(key.Max));
+            }
+
+            return lines;
+        }
+
+        /// <summary>
+        /// 去掉 <c>;</c> 前綴與行尾空白，但<b>保留</b>前綴之後的縮排——續行靠它辨識。
+        /// </summary>
+        private static IList<string> Strip(IEnumerable<string> rawComments)
+        {
+            var result = new List<string>();
+            if (rawComments == null) return result;
+
+            foreach (var line in rawComments)
+            {
+                if (line == null) continue;
+                result.Add(CommentPrefix.Replace(line, string.Empty).TrimEnd());
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 判斷是否為結構化註解：第一行非空白行必須是 <c>Name:</c>。
+        /// </summary>
+        private static bool IsStructured(IList<string> lines)
+        {
+            foreach (var line in lines)
+            {
+                if (line.Trim().Length == 0) continue;
+                var match = HeaderPattern.Match(line.Trim());
+                return match.Success && string.Equals(match.Groups[1].Value, "Name", StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 依標頭把註解切成區塊。標頭行本身的值與其後的續行都併進同一塊，以換行分隔。
+        /// </summary>
+        private static IDictionary<string, string> SplitBlocks(IList<string> lines)
+        {
+            var blocks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var current = (string)null;
+            var builder = new StringBuilder();
+
+            foreach (var line in lines)
+            {
+                var match = HeaderPattern.Match(line.Trim());
+                if (match.Success)
+                {
+                    Flush(blocks, current, builder);
+                    current = match.Groups[1].Value;
+                    var inline = match.Groups[2].Value.Trim();
+                    if (inline.Length > 0) builder.Append(inline);
+                    continue;
+                }
+
+                if (current == null) continue;
+                var text = line.Trim();
+                if (text.Length == 0) continue;
+                if (builder.Length > 0) builder.Append("\r\n");
+                builder.Append(text);
+            }
+
+            Flush(blocks, current, builder);
+            return blocks;
+        }
+
+        /// <summary>把累積中的區塊內容收進字典並清空緩衝。</summary>
+        private static void Flush(IDictionary<string, string> blocks, string key, StringBuilder builder)
+        {
+            if (key != null) blocks[key] = builder.ToString();
+            builder.Length = 0;
+        }
+
+        /// <summary>
+        /// 解析 <c>Option</c> 區塊：第一行的 <c>{a|b|c}</c> 是候選清單，其餘 <c>x: 說明</c> 是逐項說明。
+        /// </summary>
+        private static void ApplyOptions(string block, KeyModel target)
+        {
+            var options = new List<string>();
+            var descriptions = new Dictionary<string, string>();
+
+            foreach (var line in SplitLines(block))
+            {
+                var match = OptionPattern.Match(line);
+                if (match.Success)
+                {
+                    foreach (var raw in match.Groups[1].Value.Split('|'))
+                    {
+                        var option = raw.Trim();
+                        if (option.Length > 0 && !options.Contains(option)) options.Add(option);
+                    }
+                    continue;
+                }
+
+                var separator = line.IndexOf(':');
+                if (separator < 0) continue;
+
+                var name = line.Substring(0, separator).Trim();
+                if (name.Length > 0) descriptions[name] = line.Substring(separator + 1).Trim();
+            }
+
+            target.Options = options;
+            target.OptionDescriptions = descriptions;
+        }
+
+        /// <summary>取多行文字的第一行，供單值區塊使用。</summary>
+        private static string FirstLine(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            var lines = SplitLines(text);
+            return lines.Count == 0 ? string.Empty : lines[0];
+        }
+
+        /// <summary>把文字切成行，去掉空行與前後空白。</summary>
+        private static IList<string> SplitLines(string text)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(text)) return result;
+
+            foreach (var raw in text.Replace("\r\n", "\n").Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.Length > 0) result.Add(line);
+            }
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="IniCommentFormat.Parse"/> 的結果。
+    /// <para>
+    /// 區分「認不認得這個格式」與「認得但某個區塊沒寫」兩件事：後者要由呼叫端補推斷值，
+    /// 若一律覆蓋就會把註解裡明寫的 <c>Min</c>/<c>Max</c> 洗掉。
+    /// </para>
+    /// </summary>
+    public class IniCommentParseResult
+    {
+        /// <summary>註解是否為結構化格式。為 <c>false</c> 時其餘旗標一律為 <c>false</c>。</summary>
+        public bool Structured { get; set; }
+
+        /// <summary>是否寫了 <c>Type:</c>。為 <c>false</c> 時型別仍需由值推斷。</summary>
+        public bool KindSpecified { get; set; }
+
+        /// <summary>是否寫了 <c>Min:</c>。</summary>
+        public bool MinSpecified { get; set; }
+
+        /// <summary>是否寫了 <c>Max:</c>。</summary>
+        public bool MaxSpecified { get; set; }
+    }
+}

@@ -108,6 +108,7 @@ namespace GroupBoxGenerator
                     using (var control = new CheckBox { Font = font }) return control.Height;
 
                 case ValueKind.Int:
+                case ValueKind.Double:
                     using (var control = new NumericUpDown { Font = font }) return control.Height;
 
                 default:

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace GroupBoxGenerator
@@ -112,7 +113,7 @@ namespace GroupBoxGenerator
         {
             if (!ScriptKind.All.Any(x => ScriptKind.Is(field.Kind, x)))
             {
-                errors.Add(string.Format("{0}: Kind '{1}' is not one of Text/Int/Bool/Enum",
+                errors.Add(string.Format("{0}: Kind '{1}' is not one of Text/Int/Double/Bool/Enum",
                     tag, field.Kind ?? string.Empty));
                 return;
             }
@@ -123,7 +124,11 @@ namespace GroupBoxGenerator
             }
             else if (ScriptKind.Is(field.Kind, ScriptKind.Int))
             {
-                ValidateIntField(field, tag, errors);
+                ValidateNumericField(field, tag, true, errors);
+            }
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Double))
+            {
+                ValidateNumericField(field, tag, false, errors);
             }
             else if (ScriptKind.Is(field.Kind, ScriptKind.Bool))
             {
@@ -186,34 +191,63 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// Int 欄位：Min/Max 須齊備且 Min 不得大於 Max，Content 須為合法 int 且落在範圍內。
+        /// 數值欄位：Min 不得大於 Max，Content 須為合法數值且落在範圍內。
+        /// <para>
+        /// <c>Min</c> / <c>Max</c> 為 <c>null</c> 代表該側無界，不算錯；
+        /// Int 的無界慣例是寫出 int 極值，Double 則是留 <c>null</c>。
+        /// </para>
         /// </summary>
-        private static void ValidateIntField(ScriptField field, string tag, IList<string> errors)
+        /// <param name="field">待驗證的欄位。</param>
+        /// <param name="tag">錯誤訊息用的欄位標籤。</param>
+        /// <param name="integerOnly">為 <c>true</c> 時 Content 還須是合法 int。</param>
+        /// <param name="errors">錯誤清單。</param>
+        private static void ValidateNumericField(ScriptField field, string tag, bool integerOnly, IList<string> errors)
         {
-            if (!field.Min.HasValue || !field.Max.HasValue)
-            {
-                errors.Add(tag + ": Kind is Int but Min or Max is missing");
-                return;
-            }
+            var min = field.Min ?? double.NegativeInfinity;
+            var max = field.Max ?? double.PositiveInfinity;
 
-            if (field.Min.Value > field.Max.Value)
+            if (min > max)
             {
                 errors.Add(string.Format("{0}: Min {1} is greater than Max {2}",
-                    tag, field.Min.Value, field.Max.Value));
+                    tag, Format(min), Format(max)));
             }
 
-            int content;
-            if (!int.TryParse(field.Content, out content))
+            if (integerOnly)
             {
-                errors.Add(string.Format("{0}: Content '{1}' is not a valid int", tag, field.Content ?? string.Empty));
+                int integer;
+                if (!int.TryParse(field.Content, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
+                {
+                    errors.Add(string.Format("{0}: Content '{1}' is not a valid int", tag, field.Content ?? string.Empty));
+                    return;
+                }
+            }
+            else if (field.DecimalPlaces < 0 || field.DecimalPlaces > 15)
+            {
+                errors.Add(string.Format("{0}: DecimalPlaces {1} is outside [0, 15]", tag, field.DecimalPlaces));
+            }
+
+            double content;
+            if (!double.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out content))
+            {
+                errors.Add(string.Format("{0}: Content '{1}' is not a valid number", tag, field.Content ?? string.Empty));
                 return;
             }
 
-            if (content < field.Min.Value || content > field.Max.Value)
+            if (content < min || content > max)
             {
                 errors.Add(string.Format("{0}: Content {1} is outside [{2}, {3}]",
-                    tag, content, field.Min.Value, field.Max.Value));
+                    tag, Format(content), Format(min), Format(max)));
             }
+        }
+
+        /// <summary>
+        /// 格式化錯誤訊息裡的數值，固定文化以免小數點隨區域設定跡動。
+        /// </summary>
+        private static string Format(double value)
+        {
+            if (double.IsNegativeInfinity(value)) return "-Inf";
+            if (double.IsPositiveInfinity(value)) return "Inf";
+            return value.ToString("0.###############", CultureInfo.InvariantCulture);
         }
 
         /// <summary>

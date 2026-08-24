@@ -84,6 +84,7 @@ namespace GroupBoxGenerator
             switch (kind)
             {
                 case ValueKind.Int: return "nud";
+                case ValueKind.Double: return "nud";
                 case ValueKind.Bool: return "chk";
                 case ValueKind.Enum: return "cmb";
                 default: return "txt";

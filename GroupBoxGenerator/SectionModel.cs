@@ -3,7 +3,7 @@
 namespace GroupBoxGenerator
 {
     /// <summary>
-    /// 值的型別種類。推斷順序為 Enum → Bool → Int → Text。
+    /// 值的型別種類。推斷順序為 Enum → Bool → Int → Double → Text。
     /// </summary>
     public enum ValueKind
     {
@@ -12,6 +12,9 @@ namespace GroupBoxGenerator
 
         /// <summary>整數，對應 NumericUpDown。</summary>
         Int,
+
+        /// <summary>浮點數，對應 NumericUpDown（帶小數位）。</summary>
+        Double,
 
         /// <summary>布林，對應 CheckBox。</summary>
         Bool,
@@ -28,6 +31,12 @@ namespace GroupBoxGenerator
         /// <summary>ini 原始 key 名稱。</summary>
         public string KeyName { get; set; }
 
+        /// <summary>
+        /// 顯示名稱，對應註解結構的 <c>; Name:</c>，產 Script 時成為 <c>LabelText</c>。
+        /// 空字串時由 <c>ScriptBuilder</c> 退回 KeyName 拆詞的結果。
+        /// </summary>
+        public string Name { get; set; }
+
         /// <summary>推斷出的值型別。</summary>
         public ValueKind Kind { get; set; }
 
@@ -40,14 +49,28 @@ namespace GroupBoxGenerator
         /// <summary>Enum 候選值清單。非 Enum 時為空集合。</summary>
         public IList<string> Options { get; set; }
 
-        /// <summary>Int 下限。非 Int 時無意義。</summary>
-        public int Min { get; set; }
+        /// <summary>
+        /// 各候選值的說明文字，對應註解結構 <c>; Option:</c> 底下的子項。
+        /// <para>
+        /// 只服務 ToPlain 的原樣寫回：<b>不進 Script、不影響產碼</b>。
+        /// </para>
+        /// </summary>
+        public IDictionary<string, string> OptionDescriptions { get; set; }
 
-        /// <summary>Int 上限。非 Int 時無意義。</summary>
-        public int Max { get; set; }
+        /// <summary>
+        /// 下限。非數值型別時無意義。無界時為 <see cref="double.NegativeInfinity"/>
+        /// （Int 的無界慣例值是 <see cref="int.MinValue"/>，見 <see cref="KindRules"/>）。
+        /// </summary>
+        public double Min { get; set; }
 
-        /// <summary>已清理過的 Key 註解（去除 <c>;</c> 前綴與 <c>{a|b|c}</c> 片段）。</summary>
-        public string Comment { get; set; }
+        /// <summary>上限。規則同 <see cref="Min"/>。</summary>
+        public double Max { get; set; }
+
+        /// <summary>
+        /// 說明文字，對應註解結構的 <c>; Description:</c>。
+        /// 非結構化的註解會整段落在這裡（已去除 <c>;</c> 前綴與 <c>{a|b|c}</c> 片段）。
+        /// </summary>
+        public string Description { get; set; }
 
         /// <summary>
         /// 建立一個預設值為 Text 型別、int 全範圍的 <see cref="KeyModel"/>。
@@ -56,11 +79,14 @@ namespace GroupBoxGenerator
         {
             Kind = ValueKind.Text;
             Options = new List<string>();
+            OptionDescriptions = new Dictionary<string, string>();
             Min = int.MinValue;
             Max = int.MaxValue;
+            KeyName = string.Empty;
+            Name = string.Empty;
             RawValue = string.Empty;
             Content = string.Empty;
-            Comment = string.Empty;
+            Description = string.Empty;
         }
     }
 

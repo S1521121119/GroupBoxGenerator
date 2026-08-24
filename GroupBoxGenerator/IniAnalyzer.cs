@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -97,7 +98,11 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 把單一 <see cref="KeyData"/> 轉成 <see cref="KeyModel"/>，含型別推斷與註解清理。
+        /// 把單一 <see cref="KeyData"/> 轉成 <see cref="KeyModel"/>。
+        /// <para>
+        /// 先試結構化註解（<see cref="IniCommentFormat"/>），認不出來才退回舊路：
+        /// 整段註解當說明、<c>{a|b|c}</c> 抓候選、其餘靠值推斷。
+        /// </para>
         /// </summary>
         private static KeyModel BuildKey(KeyData key)
         {
@@ -108,29 +113,45 @@ namespace GroupBoxGenerator
             };
             model.Content = model.RawValue;
 
-            var comment = CleanComments(key.Comments);
-            var options = ExtractOptions(ref comment);
-            model.Comment = comment;
+            var parsed = IniCommentFormat.Parse(key.Comments, model);
+            if (!parsed.Structured)
+            {
+                var comment = CleanComments(key.Comments);
+                var options = ExtractOptions(ref comment);
+                model.Description = comment;
+                if (options.Count > 0) model.Options = options;
+            }
 
-            if (options.Count > 0)
-            {
-                model.Kind = ValueKind.Enum;
-                model.Options = options;
-            }
-            else if (IsBool(model.RawValue))
-            {
-                model.Kind = ValueKind.Bool;
-            }
-            else if (int.TryParse(model.RawValue, out _))
-            {
-                model.Kind = ValueKind.Int;
-            }
-            else
-            {
-                model.Kind = ValueKind.Text;
-            }
+            if (!parsed.KindSpecified) model.Kind = InferKind(model);
+            if (!parsed.MinSpecified) model.Min = KindRules.DefaultMin(model.Kind);
+            if (!parsed.MaxSpecified) model.Max = KindRules.DefaultMax(model.Kind);
+
+            if (string.IsNullOrEmpty(model.Name)) model.Name = NamingHelper.ToDisplayText(model.KeyName);
 
             return model;
+        }
+
+        /// <summary>
+        /// 由候選清單與值推斷型別，順序為 Enum → Bool → Int → Double → Text。
+        /// <para>
+        /// Double 排在 Int 之後：<c>3</c> 兩者都認得，先到先贏才不會把整數欄位變成帶小數的框。
+        /// </para>
+        /// </summary>
+        private static ValueKind InferKind(KeyModel model)
+        {
+            if (model.Options != null && model.Options.Count > 0) return ValueKind.Enum;
+            if (IsBool(model.RawValue)) return ValueKind.Bool;
+
+            int integer;
+            if (int.TryParse(model.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
+                return ValueKind.Int;
+
+            double real;
+            if (double.TryParse(model.RawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out real)
+                && !double.IsNaN(real) && !double.IsInfinity(real))
+                return ValueKind.Double;
+
+            return ValueKind.Text;
         }
 
         /// <summary>

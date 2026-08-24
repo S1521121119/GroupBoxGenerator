@@ -3,8 +3,9 @@
 > 定案規格見 [requirement.md](requirement.md)。本檔只講「怎麼做」與「怎麼驗」。
 > 新開對話時，請先讀這兩份檔案再動工。
 >
-> 撰寫日期：2026-08-21　狀態：**實作完成**（建置零錯零警告，自動驗證全數通過）
+> 撰寫日期：2026-08-21　狀態：**實作完成**（建置零錯零警告，五組自動測試 194 項全過）
 > 修訂：2026-08-21 — 加入 Script 中間層（步驟 5–7、9–13）。
+> 修訂：2026-08-24 — ToPlain 反寫、Double 型別、Type 切換顯示／隱藏、Analysis 自動 Rendering、Copy 到設計工具（步驟 A–F）。
 
 ---
 
@@ -35,6 +36,9 @@ Config 分頁 (Namespace/BaseName)┘        ▲                                
 ---
 
 ## 步驟
+
+> 步驟 0–13 是第一輪（2026-08-21）的內容，描述的是當時的狀態。
+> 第二輪（2026-08-24）的 Double / ToPlain / 適用性 / Copy 見文末的 A–F，**以那邊為準**。
 
 ### 0. `Newtonsoft.Json` 加入專案（前置）
 
@@ -113,7 +117,7 @@ Script 的 POCO，對應規格 4.2 的 JSON。純資料，無 UI 相依、無邏
 ```csharp
 public class GenerationScript
 {
-    public int SchemaVersion { get; set; }          // 固定 1
+    public int SchemaVersion { get; set; }          // 見 A4：目前為 3
     public string Namespace { get; set; }
     public string BaseName { get; set; }
     public string SectionName { get; set; }
@@ -232,7 +236,7 @@ private GenerationScript _script;       // 當下 Script，Generator 的唯一�
 
 - `Log(string line)` — 依規格格式寫 `rtxLogBox`
 - `BtnAnalysis_Click` — 呼叫 `IniAnalyzer`，填 Config 分頁，`txtNamespace` 預設 `CustomSetting`、`txtBaseName` 預設 `PascalCase(Section)`。**不動 `_script`**
-- `lstKeyList.SelectedIndexChanged` — 刷新 `dgvValueProperty` 七列，依 Type 置灰不適用的列
+- `lstKeyList.SelectedIndexChanged` — 刷新 `dgvValueProperty`（見 D2：現為八列，不適用的列改為隱藏）
 - `dgvValueProperty.CellValidating` / `CellEndEdit` — 即時驗證、標紅、設 `ErrorText`、Log
 - `BtnRendering_Click` — dgv 驗證 → `ScriptBuilder.Build` → `_script` → `txtScript` ← `ScriptSerializer.ToJson` → `tpPreview.Controls.Clear()` → `GroupBoxRenderer.Build(_script, ttKeyInfo)` → 切到 `tpPreview` → Log
 - `BtnGenerator_Click` — `_script == null` 則擋下 → `ScriptValidator.Validate` → `FolderBrowserDialog` → 同名檔確認 → `CodeGenerator` 寫三檔 → Log
@@ -294,8 +298,8 @@ timeout=3000
 | # | 動作 | 預期 |
 |---|---|---|
 | 1 | 按 Analysis | `txtSectionName` = `General`；Log 出現 `WARN ignored section: Network`；`lstKeyList` 5 筆 |
-| 2 | 點 `type` | `Type=Enum`、`Options=mock,real,sim`、`Content=mock`、`Comment=連線型態 預設 mock`；Min/Max 置灰 |
-| 3 | 點 `hostCallLogLevel` | `Type=Int`（值 `0` 不算 Bool）、Min/Max 可編輯、Options 置灰 |
+| 2 | 點 `type` | `Type=Enum`、`Options=mock,real,sim`、`Content=mock`、`Description=連線型態 預設 mock`；Min/Max 兩列隱藏 |
+| 3 | 點 `hostCallLogLevel` | `Type=Int`（值 `0` 不算 Bool）、Min/Max 可編輯、Options 那列隱藏 |
 | 4 | 點 `enableTrace` | `Type=Bool` |
 | 5 | 清空 `type` 的 Options 並離開 cell | 該格轉紅 + ErrorText；按 Rendering 被擋下並 Log ERROR，`txtScript` 不變 |
 | 6 | 還原 Options 後按 Rendering | 切到 Preview 看到 GroupBox；`type` 可下拉、`enableTrace` 是無文字 CheckBox、`hostCallLogLevel` 是 NumericUpDown |
@@ -319,7 +323,7 @@ timeout=3000
 | S7 | 外部把 `Options[0].Member` 從 `Mock` 改成 `MockMode`，Load 後 Generator | enum 成員是 `MockMode`，Preview 下拉仍顯示 `mock` |
 | S8 | 外部把 `ControlName` 兩個 Field 改成相同，Load | 擋下、Log ERROR 指出重名、保留原本的 Script |
 | S9 | 外部把 `PropertyName` 改成 `1abc`，Load | 擋下、Log ERROR 指出非法識別字 |
-| S10 | 外部把 `SchemaVersion` 改成 `2`，Load | 擋下、Log ERROR |
+| S10 | 外部把 `SchemaVersion` 改成別的數字，Load | 擋下、Log ERROR |
 | S11 | 外部把 JSON 弄壞（少一個 `}`），Load | 擋下、Log ERROR 帶解析訊息、**不當掉** |
 | S12 | Load 一份與 Config 分頁不同的 Script 後按 Generator | 照 Script 產碼，**不出現任何不一致警告** |
 
@@ -361,3 +365,137 @@ timeout=3000
    —— 其中 Script 被拒絕的邏輯已由自動測試驗過（S8/S9 的等價檢查），未驗的只有「經由對話框選檔」這一段。
 3. **Visual Studio Designer 開啟產出的 UserControl**
    —— 產出碼已確認可用 `csc /warnaserror` 編譯、且執行期版面與 Preview 一致（GroupBox 314x176、10 個子控制項），但 Designer 能否正常解析 `InitializeComponent` 只能開 IDE 確認。
+
+---
+
+## 修訂 2026-08-24：ToPlain / Double / 適用性 / Copy
+
+本輪五項需求彼此咬合，不能各做各的：
+
+- 註解結構的「Option 只有 Enum 才寫」「Min/Max 不是預設值才寫」與 dgv「Type 切換時個別顯示」是**同一張適用性表**，必須集中一處（步驟 B）。
+- Double 是新型別，會同時打到推斷、dgv、Script schema、Renderer、產碼（步驟 A）。
+- 註解結構把 `Name` 拉成獨立欄位，會改變 `LabelText` 的來源（步驟 C）。
+
+### 定案決策
+
+| 議題 | 決定 |
+|---|---|
+| 註解結構欄位 | `Name` / `Description` / `Type` / `Option`(含子項) / `Min` / `Max`。**沒有 `Comment`** |
+| round-trip | Analysis 優先解析結構化註解；解析不到才退回既有的值推斷 |
+| `; Name:` 語意 | Label 顯示名，覆寫 `LabelText`；dgv 多一列可編輯的 `Name` |
+| Option 子項說明 | 只存 `KeyModel.OptionDescriptions`，供 ToPlain 原樣寫回。**不進 Script、不影響產碼** |
+| ToPlain 輸出位置 | 新增 `tpPlain` 分頁，唯讀 `txtPlain` |
+| Type 切換 | `row.Visible = false` 真隱藏（取代原本的置灰） |
+| Analysis 後 | 自動跑一次 Rendering，但**留在 Config 分頁**（手按 Rendering 才跳 Preview） |
+| Double 無界值 | model 內用 `±Infinity`；寫進 Script 轉成 `null`（JSON 沒有 Infinity 字面值） |
+| Script schema | `Comment`→`Description`、`Min/Max`→`double?`、新增 `DecimalPlaces`、**SchemaVersion 3** |
+
+### A. Double 型別
+
+- **A1** `SectionModel.cs`：`ValueKind` 加 `Double`；`KeyModel` 的 `Comment` 改名 `Description`、`Min`/`Max` 由 `int` 改 `double`、新增 `Name` 與 `OptionDescriptions`。
+- **A2** `IniAnalyzer.cs`：推斷序改 `Enum → Bool → Int → Double → Text`（`double.TryParse` 走 `InvariantCulture`）；`Name` 預設填拆詞後的顯示名。
+- **A3** `NamingHelper.PrefixOf`：`Double → "nud"`。
+- **A4** `GenerationScript.cs`：`ScriptKind` 加 `Double`；`ScriptField.Description`、`double? Min/Max`、`int DecimalPlaces`；`CurrentSchemaVersion = 3`。
+- **A5** `LayoutMetrics.NaturalHeight`：`Double → NumericUpDown`。
+- **A6** `ScriptBuilder`：`LabelText` 取 `key.Name`（空則退回拆詞）；`±Infinity` 轉 `null`；Double 依 Content 的小數位算 `DecimalPlaces`。
+- **A7** `GroupBoxRenderer` / `ScriptValidator` / `CodeGenerator` 補 Double 分支。產碼型別 `double`，控制項仍是 NumericUpDown，因此 `nudX.Value = (decimal)value` 與 `(double)nudX.Value` 要顯式轉換；Designer 多輸出 `DecimalPlaces` 與 `Increment`；`±Inf` 夾到 `decimal.MinValue/MaxValue`（decimal 沒有無限大）。
+
+### B. 適用性表集中化
+
+- **B1** 新增 `KindRules.cs`：`UsesOptions` / `UsesRange` / `DefaultMin` / `DefaultMax` / `IsDefaultMin` / `IsDefaultMax` / `FormatBound` / `TryParseBound` / `DecimalPlacesOf`。
+- **B2** 三個消費者統一改用它：dgv 列可見性、`IniCommentFormat.Emit` 的區塊取捨、`ValidateCell` 的範圍檢查。
+
+### C. ini 註解結構（round-trip）
+
+- **C1** 新增 `IniCommentFormat.cs`
+  - `TryParse(IEnumerable<string> rawComments, KeyModel target)` → `bool`
+  - `Emit(KeyModel key)` → `IEnumerable<string>`
+  - 判定為結構化的條件：清掉 `;` 後**第一行非空行**是 `Name:`。
+  - 標頭 = 六個關鍵字之一加冒號；其餘行是上一個標頭的續行。
+  - `Type:` 認不得 → 該欄位退回值推斷（不擋流程）。
+- **C2** `IniAnalyzer.BuildKey` 先試 `TryParse`，失敗才走既有推斷（`{a|b|c}` regex 那條路完整保留）。
+- **C3** 新增 `IniWriter.cs`：`Write(SectionModel)` → ini 文字。Section 註解在 `[Name]` 之前，每個 key 前面接 `IniCommentFormat.Emit`，key 之間空一行。
+
+輸出條件：`Name` / `Type` 一律寫；`Description` 非空才寫；`Option` 只在 Enum；`Min`/`Max` 只在 `UsesRange` 且不等於該型別的預設值。
+
+### D. UI 接線
+
+- **D1** `MainForm.Designer.cs`：`flowLayoutPanel1` 加 `btnToPlain`；`flowLayoutPanel2` 加 `btnCopy`；`tbAnalysisResult` 加第四個分頁 `tpPlain`（唯讀 `txtPlain`，等寬字型）；新增 `ttCopied`（`IsBalloon = true`，不可直接改 `ttKeyInfo`，那會連帶影響 Label 的 tooltip）。
+- **D2** `MainForm.cs`：`PropertyRow` 改成八列 `KeyName / Name / Type / Options / Min / Max / Content / Description`；`ApplyRowAvailability` → `ApplyRowVisibility`；切 Type 時把 Min/Max 重設為新型別的預設值。
+- **D3** `BtnToPlain_Click`：`_model == null` 擋下 → `IniWriter.Write` → 填 `txtPlain` → 切到 `tpPlain` → Log。
+- **D4** `BtnRendering_Click` 抽成 `RunRendering(bool switchTab)`；`BtnAnalysis_Click` 尾端呼叫 `RunRendering(false)`。
+
+### E. Copy 到 Visual Studio 設計工具
+
+- **E1** 新增 `ClipboardExporter.cs`：把控制項掛進一個 `System.ComponentModel.Container`（`Add(component, name)` 會建出帶 `Name` 的 `ISite`，否則序列化時名字會掉），再用 `CodeDomComponentSerializationService` 產 `SerializationStore`，`Save` 成位元組後以剪貼簿格式 `CF_DESIGNERCOMPONENTS_V2` 放上剪貼簿。需新增 `System.Design` 參考。
+- **E2** `BtnCopy_Click`：從 `_script` 經 `GroupBoxRenderer.Build` 建一棵離線控制項樹再序列化（維持「Script 是唯一真相」，不去撈 Preview 分頁上那個活實例），成功後 `ttCopied.Show("已複製", btnCopy, 1500)`。
+- **E3** 可驗證的部分：序列化→反序列化的 round-trip（名稱、座標、子控制項數量）可自動驗；**能否貼進 VS 設計工具畫面只能人工確認**，因為那取決於 VS 端的反序列化實作，非公開契約。
+
+### F. 文件與測試
+
+- **F1** `requirement.md`：新增「ini 註解結構」「ToPlain」「Copy」三節；§2 加 Double；§3 屬性表加 `Name`/`Description` 兩列並改成隱藏；§4.2 JSON 範例與 §4.4 驗證條目更新；決策附錄補本輪各條。
+- **F2** 本檔（步驟 A–F 與待辦追蹤）。
+- **F3** 測試：既有 `station` / `gentest` / `uitest` 三組需同步改（SchemaVersion、欄位改名、新按鈕與新分頁、列隱藏）；新增「結構化註解 round-trip」與「`Voltage_PA_min=3.14` 推成 Double 且 `DecimalPlaces = 2`」兩組案例。
+
+### 本輪驗證
+
+```powershell
+# 建置（須零錯零警告）
+& "C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe" GroupBoxGenerator.csproj /p:Configuration=Debug /v:minimal
+
+# 相依方向（須零命中）
+Select-String -Path CodeGenerator.cs,GroupBoxRenderer.cs -Pattern 'NamingHelper|LayoutMetrics|SectionModel|KeyModel|ValueKind|KindRules' |
+    Where-Object { $_.Line.Trim() -notmatch '^///?' }
+```
+
+`IniAnalyzer` 是 `NamingHelper` 的**新增合法使用者**（只用 `ToDisplayText` 填 `Name` 預設值）。硬性規則不變：受管制的仍然只有 `CodeGenerator.cs` 與 `GroupBoxRenderer.cs`。
+
+### 本輪待辦
+
+- [x] A：Double 型別（A1–A7）
+- [x] B：`KindRules` 與三個消費者
+- [x] C：`IniCommentFormat` + `IniWriter` + Analysis round-trip
+- [x] D：UI（btnToPlain / btnCopy / Plain 分頁 / 八列屬性表 / 自動 Rendering）
+- [x] E：`ClipboardExporter` + 序列化來回自動驗
+- [x] F：文件與測試更新
+- [ ] 人工：Copy 出來的內容確實能貼進 VS WinForm 設計工具畫面
+
+### 本輪驗證結果
+
+| 項目 | 結果 |
+|---|---|
+| 建置 | 零錯誤零警告 |
+| 相依方向靜態檢查 | 零命中 |
+| `station`（版面對照手改檔） | 21 / 21 |
+| `gentest`（產出物行為） | 18 / 18 |
+| `uitest`（UI 端對端，含自動 Rendering 與 ToPlain round-trip） | 51 / 51 |
+| `round2`（註解結構 / Double / KindRules / 產碼 / 剪貼簿） | 79 / 79 |
+| `enumswitch`（Text → Enum 手動改型別的完整流程） | 25 / 25 |
+
+`enumswitch` 對應的是「ini 註解不完整、被推成 Text，但實際上是 Enum」這個真實情境：
+手動把 Type 改成 Enum → 填 Options → 選 Content → Rendering。這條路原本會在
+「Content 是空下拉」加上「`CellValidating` 設了 `e.Cancel`」的組合下把 UI 鎖死。
+
+`round2` 裡有兩條值得特別記的檢查：
+
+1. **ToPlain 穩定性**：`ToPlain → Analysis → ToPlain` 的兩次產物逐字相同。
+2. **剪貼簿來回**：序列化後再反序列化，名稱、座標、尺寸、文字、父子階層、ComboBox 候選項目、
+   NumericUpDown 的小數位與範圍全數還原。
+
+### E 的實作曲折（留著避免重踩）
+
+`CodeDomComponentSerializationService` 不能照 API 表面那樣直接用：
+
+1. **無參數建構會 NRE**。`CodeDomSerializationStore.Close()` 沒對 provider 做 null 檢查。
+   塞一個永遠回傳 `null` 的 `IServiceProvider` 就能跑完——它問的
+   `IDesignerHost` / `ITypeResolutionService` / `IEventBindingService` 拿到 `null` 都有退路。
+2. **但那樣序列化出來是空殼**。實測 5,467 bytes，還原後座標、尺寸、文字全是預設值：
+   屬性是靠設計工具主機的變更通知累積的，沒有主機就沒有屬性。
+3. **正解是開一個離線 `DesignSurface`**：`BeginLoad(typeof(UserControl))` →
+   `IDesignerHost.CreateComponent` 建元件 → 用 `TypeDescriptor` 設屬性 →
+   `new CodeDomComponentSerializationService(surface)` 序列化。同一組資料變成 19,159 bytes，
+   全部屬性都在。
+4. `DesignSurface` **不會**自己登記 `ComponentSerializationService`（那是 CodeDom 載入器的事），
+   `surface.GetService(typeof(ComponentSerializationService))` 回傳 `null`，要自己 new。
+5. 測試用的還原函式必須把檢查做在 `using (surface)` **裡面**再回傳字串：
+   元件屬於那個主機，主機一 Dispose 就全空了。

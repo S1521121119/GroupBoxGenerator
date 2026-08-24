@@ -12,7 +12,7 @@ namespace GroupBoxGenerator
     public class GenerationScript
     {
         /// <summary>目前唯一支援的結構版本。</summary>
-        public const int CurrentSchemaVersion = 2;
+        public const int CurrentSchemaVersion = 3;
 
         /// <summary>腳本結構版本。與 <see cref="CurrentSchemaVersion"/> 不符時載入會被擋下。</summary>
         public int SchemaVersion { get; set; }
@@ -70,14 +70,17 @@ namespace GroupBoxGenerator
         /// <summary>整數，對應 NumericUpDown。</summary>
         public const string Int = "Int";
 
+        /// <summary>浮點數，對應帶小數位的 NumericUpDown。</summary>
+        public const string Double = "Double";
+
         /// <summary>布林，對應 CheckBox。</summary>
         public const string Bool = "Bool";
 
         /// <summary>列舉，對應 ComboBox。</summary>
         public const string Enum = "Enum";
 
-        /// <summary>四種合法值，供驗證使用。</summary>
-        public static readonly string[] All = { Text, Int, Bool, Enum };
+        /// <summary>五種合法值，供驗證使用。</summary>
+        public static readonly string[] All = { Text, Int, Double, Bool, Enum };
 
         /// <summary>
         /// 比對型別種類，忽略大小寫。手改過的腳本可能寫成 <c>int</c> 或 <c>INT</c>。
@@ -86,6 +89,22 @@ namespace GroupBoxGenerator
         {
             return string.Equals(kind, expected, System.StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>
+    /// 腳本層共用的常數。
+    /// </summary>
+    public static class ScriptDefaults
+    {
+        /// <summary>
+        /// 「無界」在 NumericUpDown 上的實際代替值。
+        /// <para>
+        /// 不用 <c>decimal.MinValue</c> / <c>MaxValue</c>：值卡在極限時，
+        /// 使用者按一下上下鍵就會在 <c>Value ± Increment</c> 那一步溢位。
+        /// 1e15 既遠超過設定檔會出現的數字，又留足了運算空間。
+        /// </para>
+        /// </summary>
+        public const decimal UnboundedNumeric = 1000000000000000m;
     }
 
     /// <summary>
@@ -143,7 +162,7 @@ namespace GroupBoxGenerator
         /// <summary>ini 原始 key，只用於 tooltip 與產碼註解。</summary>
         public string KeyName { get; set; }
 
-        /// <summary>型別種類，字串形式：<c>Text</c> / <c>Int</c> / <c>Bool</c> / <c>Enum</c>。</summary>
+        /// <summary>型別種類，字串形式：<c>Text</c> / <c>Int</c> / <c>Double</c> / <c>Bool</c> / <c>Enum</c>。</summary>
         public string Kind { get; set; }
 
         /// <summary>POCO 屬性名，也用來組 <c>Update{PropertyName}Value</c> 與 <c>Get{PropertyName}Value</c>。</summary>
@@ -158,17 +177,28 @@ namespace GroupBoxGenerator
         /// <summary>輸入控制項的欄位名。</summary>
         public string ControlName { get; set; }
 
-        /// <summary>註解，用於 tooltip 第二行。空字串時 tooltip 只留第一行。</summary>
-        public string Comment { get; set; }
+        /// <summary>說明文字，用於 tooltip 第二行。空字串時 tooltip 只留第一行。</summary>
+        public string Description { get; set; }
 
         /// <summary>目前值。一律以字串保存，語意依 <see cref="Kind"/> 解讀；Enum 存 <see cref="ScriptEnumOption.Value"/>。</summary>
         public string Content { get; set; }
 
-        /// <summary>Int 下限。非 Int 時為 <c>null</c>。</summary>
-        public int? Min { get; set; }
+        /// <summary>
+        /// 數值下限。非數值型別、或該側無界時為 <c>null</c>。
+        /// <para>
+        /// 用 <c>double?</c> 而非 <c>int?</c> 是為了容納 Double；無界寫成 <c>null</c> 而非負無限大，
+        /// 因為 JSON 沒有 Infinity 字面值，直接序列化會產出讀不回來的檔案。
+        /// </para>
+        /// </summary>
+        public double? Min { get; set; }
 
-        /// <summary>Int 上限。非 Int 時為 <c>null</c>。</summary>
-        public int? Max { get; set; }
+        /// <summary>數值上限。規則同 <see cref="Min"/>。</summary>
+        public double? Max { get; set; }
+
+        /// <summary>
+        /// 小數位數，僅 Double 用，其餘為 <c>0</c>。同時決定 NumericUpDown 的 <c>Increment</c>。
+        /// </summary>
+        public int DecimalPlaces { get; set; }
 
         /// <summary>產出的 enum 型別名。非 Enum 時為 <c>null</c>。</summary>
         public string EnumTypeName { get; set; }

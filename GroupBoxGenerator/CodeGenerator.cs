@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -133,7 +134,7 @@ namespace GroupBoxGenerator
         {
             var layout = script.Layout;
             var builder = new StringBuilder();
-            var numericFields = script.Fields.Where(x => ScriptKind.Is(x.Kind, ScriptKind.Int)).ToList();
+            var numericFields = script.Fields.Where(IsNumeric).ToList();
 
             builder.AppendLine("namespace " + script.Namespace);
             builder.AppendLine("{");
@@ -283,10 +284,15 @@ namespace GroupBoxGenerator
 
             builder.AppendLine("            this." + name + ".Location = new System.Drawing.Point(" + field.ControlBounds.X + ", " + field.ControlBounds.Y + ");");
 
-            if (ScriptKind.Is(field.Kind, ScriptKind.Int))
+            if (IsNumeric(field))
             {
-                builder.AppendLine("            this." + name + ".Maximum = " + DecimalLiteral(field.Max ?? int.MaxValue) + ";");
-                builder.AppendLine("            this." + name + ".Minimum = " + DecimalLiteral(field.Min ?? int.MinValue) + ";");
+                if (ScriptKind.Is(field.Kind, ScriptKind.Double))
+                {
+                    builder.AppendLine("            this." + name + ".DecimalPlaces = " + PlacesOf(field) + ";");
+                    builder.AppendLine("            this." + name + ".Increment = " + DecimalLiteral(IncrementOf(field)) + ";");
+                }
+                builder.AppendLine("            this." + name + ".Maximum = " + DecimalLiteral(BoundOf(field.Max, field, true)) + ";");
+                builder.AppendLine("            this." + name + ".Minimum = " + DecimalLiteral(BoundOf(field.Min, field, false)) + ";");
             }
 
             builder.AppendLine("            this." + name + ".Name = \"" + name + "\";");
@@ -302,9 +308,9 @@ namespace GroupBoxGenerator
                 builder.AppendLine("            this." + name + ".Text = \"\";");
                 builder.AppendLine("            this." + name + ".UseVisualStyleBackColor = true;");
             }
-            else if (ScriptKind.Is(field.Kind, ScriptKind.Int))
+            else if (IsNumeric(field))
             {
-                builder.AppendLine("            this." + name + ".Value = " + DecimalLiteral(ClampedInt(field)) + ";");
+                builder.AppendLine("            this." + name + ".Value = " + DecimalLiteral(ClampedValue(field)) + ";");
             }
             else
             {
@@ -350,7 +356,7 @@ namespace GroupBoxGenerator
             {
                 var field = script.Fields[i];
                 if (i > 0) builder.AppendLine();
-                builder.AppendLine("        /// <summary>" + (string.IsNullOrEmpty(field.Comment) ? field.KeyName : FirstLine(field.Comment)) + "</summary>");
+                builder.AppendLine("        /// <summary>" + (string.IsNullOrEmpty(field.Description) ? field.KeyName : FirstLine(field.Description)) + "</summary>");
                 builder.AppendLine("        public " + ClrTypeOf(field) + " " + field.PropertyName + " { get; set; }");
             }
             builder.AppendLine("    }");
@@ -415,6 +421,7 @@ namespace GroupBoxGenerator
             if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return field.EnumTypeName;
             if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return "bool";
             if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "int";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Double)) return "double";
             return "string";
         }
 
@@ -425,7 +432,7 @@ namespace GroupBoxGenerator
         {
             if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return "System.Windows.Forms.ComboBox";
             if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return "System.Windows.Forms.CheckBox";
-            if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "System.Windows.Forms.NumericUpDown";
+            if (IsNumeric(field)) return "System.Windows.Forms.NumericUpDown";
             return "System.Windows.Forms.TextBox";
         }
 
@@ -437,6 +444,7 @@ namespace GroupBoxGenerator
             if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return field.ControlName + ".SelectedItem = value";
             if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return field.ControlName + ".Checked = value";
             if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return field.ControlName + ".Value = value";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Double)) return field.ControlName + ".Value = (decimal)value";
             return field.ControlName + ".Text = value";
         }
 
@@ -448,6 +456,7 @@ namespace GroupBoxGenerator
             if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return "(" + field.EnumTypeName + ")" + field.ControlName + ".SelectedItem";
             if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return field.ControlName + ".Checked";
             if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "(int)" + field.ControlName + ".Value";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Double)) return "(double)" + field.ControlName + ".Value";
             return field.ControlName + ".Text";
         }
 
@@ -464,15 +473,65 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 取 Int 欄位夾在 Min/Max 之間的目前值。NumericUpDown 的初始值不能超出範圍。
+        /// 是否為走 NumericUpDown 的數值欄位（Int 或 Double）。
         /// </summary>
-        private static int ClampedInt(ScriptField field)
+        private static bool IsNumeric(ScriptField field)
         {
-            var min = field.Min ?? int.MinValue;
-            var max = field.Max ?? int.MaxValue;
+            return ScriptKind.Is(field.Kind, ScriptKind.Int) || ScriptKind.Is(field.Kind, ScriptKind.Double);
+        }
 
-            int content;
-            if (!int.TryParse(field.Content, out content)) content = 0;
+        /// <summary>
+        /// 取小數位數，並夾在 NumericUpDown 接受的範圍內。
+        /// </summary>
+        private static int PlacesOf(ScriptField field)
+        {
+            if (field.DecimalPlaces < 0) return 0;
+            return field.DecimalPlaces > 15 ? 15 : field.DecimalPlaces;
+        }
+
+        /// <summary>
+        /// 依小數位數決定 NumericUpDown 的 <c>Increment</c>，例 2 位 → <c>0.01</c>。
+        /// </summary>
+        private static decimal IncrementOf(ScriptField field)
+        {
+            var increment = 1m;
+            for (var i = 0; i < PlacesOf(field); i++) increment /= 10m;
+            return increment;
+        }
+
+        /// <summary>
+        /// 把腳本的邊界換成 decimal。<c>null</c> 代表無界，依型別退回安全的極值。
+        /// <para>
+        /// 不用 <c>decimal.MinValue</c> / <c>MaxValue</c>：那時 NumericUpDown 的上下鍵一按就會溢位。
+        /// </para>
+        /// </summary>
+        /// <param name="value">腳本裡的邊界值。</param>
+        /// <param name="field">所屬欄位，用來決定退回哪一組極值。</param>
+        /// <param name="upper">取上限時為 <c>true</c>。</param>
+        private static decimal BoundOf(double? value, ScriptField field, bool upper)
+        {
+            var fallback = ScriptKind.Is(field.Kind, ScriptKind.Int)
+                ? (upper ? int.MaxValue : int.MinValue)
+                : (upper ? ScriptDefaults.UnboundedNumeric : -ScriptDefaults.UnboundedNumeric);
+
+            if (!value.HasValue || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return fallback;
+            if (value.Value <= (double)(-ScriptDefaults.UnboundedNumeric)) return -ScriptDefaults.UnboundedNumeric;
+            if (value.Value >= (double)ScriptDefaults.UnboundedNumeric) return ScriptDefaults.UnboundedNumeric;
+            return (decimal)value.Value;
+        }
+
+        /// <summary>
+        /// 取數值欄位夾在 Min/Max 之間的目前值。NumericUpDown 的初始值不能超出範圍。
+        /// </summary>
+        private static decimal ClampedValue(ScriptField field)
+        {
+            var min = BoundOf(field.Min, field, false);
+            var max = BoundOf(field.Max, field, true);
+            if (min > max) return min;
+
+            decimal content;
+            if (!decimal.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out content))
+                content = 0;
             if (content < min) content = min;
             if (content > max) content = max;
             return content;
@@ -481,7 +540,7 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 產出 decimal 的 Designer 慣用寫法，與 Visual Studio 自己產的形式一致。
         /// </summary>
-        private static string DecimalLiteral(int value)
+        private static string DecimalLiteral(decimal value)
         {
             var bits = decimal.GetBits(value);
             return string.Format("new decimal(new int[] {{{0}, {1}, {2}, {3}}})", bits[0], bits[1], bits[2], bits[3]);

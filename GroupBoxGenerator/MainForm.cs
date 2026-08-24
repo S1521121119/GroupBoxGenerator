@@ -262,28 +262,29 @@ namespace GroupBoxGenerator
 
         #region Analysis / Rendering / Generator
 
-        /// <summary>dgv 屬性表的列順序，與規格第 3 節一致。</summary>
+        /// <summary>dgv 屬性表的列順序，與 ini 註解結構的區塊順序一致。</summary>
         private enum PropertyRow
         {
             KeyName = 0,
-            Type = 1,
-            Options = 2,
-            Min = 3,
-            Max = 4,
-            Content = 5,
-            Comment = 6
+            Name = 1,
+            Type = 2,
+            Options = 3,
+            Min = 4,
+            Max = 5,
+            Content = 6,
+            Description = 7
         }
 
-        /// <summary>置灰用的底色，代表該列對目前 Type 不適用。</summary>
-        private static readonly Color DisabledBackColor = SystemColors.Control;
+        /// <summary>唯讀 cell 的底色。</summary>
+        private static readonly Color ReadOnlyBackColor = SystemColors.Control;
 
         /// <summary>驗證失敗的 cell 底色。</summary>
         private static readonly Color InvalidBackColor = Color.MistyRose;
 
-        /// <summary>Analysis 的結果，餵 Config 分頁。</summary>
+        /// <summary>Analysis 的結果，餵 Config 分頁，也是 ToPlain 的來源。</summary>
         private SectionModel _model;
 
-        /// <summary>目前的 Script，Generator 的唯一輸入。</summary>
+        /// <summary>目前的 Script，Generator 與 Copy 的唯一輸入。</summary>
         private GenerationScript _script;
 
         /// <summary>切換 Key 時暫停 dgv 事件，避免填表過程觸發驗證。</summary>
@@ -301,7 +302,11 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 解析 <c>txtTextContent</c> 的 ini 文字，填滿 Config 分頁。不動 Script 與 Preview。
+        /// 解析 <c>txtTextContent</c> 的 ini 文字，填滿 Config 分頁，接著自動跑一次 Rendering。
+        /// <para>
+        /// 自動 Rendering 刻意<b>不切分頁</b>：Analysis 的重點是讓人看 Config，
+        /// 跳去 Preview 反而打斷檢視。要看畫面就自己按 Rendering。
+        /// </para>
         /// </summary>
         private void BtnAnalysis_Click(object sender, EventArgs e)
         {
@@ -333,10 +338,11 @@ namespace GroupBoxGenerator
             if (lstKeyList.Items.Count > 0) lstKeyList.SelectedIndex = 0;
 
             Log("Analysis done");
+            RunRendering(false);
         }
 
         /// <summary>
-        /// 切換選取的 Key 時，把該 Key 的七列屬性填進 dgv。
+        /// 切換選取的 Key 時，把該 Key 的八列屬性填進 dgv。
         /// </summary>
         private void LstKeyList_SelectedIndexChanged(object sender, EventArgs e)
         {
@@ -352,19 +358,21 @@ namespace GroupBoxGenerator
             {
                 dgvValueProperty.Rows.Clear();
                 dgvValueProperty.Rows.Add("KeyName", key.KeyName);
+                dgvValueProperty.Rows.Add("Name", key.Name);
                 dgvValueProperty.Rows.Add("Type", key.Kind.ToString());
                 dgvValueProperty.Rows.Add("Options", string.Join(",", key.Options));
-                dgvValueProperty.Rows.Add("Min", key.Min.ToString(CultureInfo.InvariantCulture));
-                dgvValueProperty.Rows.Add("Max", key.Max.ToString(CultureInfo.InvariantCulture));
+                dgvValueProperty.Rows.Add("Min", KindRules.FormatBound(key.Min));
+                dgvValueProperty.Rows.Add("Max", KindRules.FormatBound(key.Max));
                 dgvValueProperty.Rows.Add("Content", key.Content);
-                dgvValueProperty.Rows.Add("Comment", key.Comment);
+                dgvValueProperty.Rows.Add("Description", key.Description);
 
-                ValueCell(PropertyRow.KeyName).ReadOnly = true;
-                ValueCell(PropertyRow.Comment).ReadOnly = true;
+                var keyNameCell = ValueCell(PropertyRow.KeyName);
+                keyNameCell.ReadOnly = true;
+                keyNameCell.Style.BackColor = ReadOnlyBackColor;
 
                 ApplyTypeCell(key);
                 ApplyContentCell(key);
-                ApplyRowAvailability(key);
+                ApplyRowVisibility(key);
             }
             finally
             {
@@ -373,7 +381,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 把 Type 那一列換成四選一的下拉。
+        /// 把 Type 那一列換成型別下拉。
         /// </summary>
         private void ApplyTypeCell(KeyModel key)
         {
@@ -385,12 +393,18 @@ namespace GroupBoxGenerator
 
         /// <summary>
         /// 依 Type 決定 Content 那一列是下拉還是文字框。
+        /// <para>
+        /// <b>Enum 但還沒填 Options 時走文字框</b>，不是空下拉。把 Type 從 Text 改成 Enum 的當下
+        /// 一定還沒有候選值，這時給一個空的 ComboBox cell 等於把人關進死路：
+        /// 下拉選不到東西、原本的值也被清掉，而 Content 又永遠驗不過。
+        /// 文字框至少留著原值，等 Options 填好再換成下拉。
+        /// </para>
         /// </summary>
         private void ApplyContentCell(KeyModel key)
         {
             var row = dgvValueProperty.Rows[(int)PropertyRow.Content];
 
-            if (key.Kind == ValueKind.Enum)
+            if (key.Kind == ValueKind.Enum && key.Options.Count > 0)
             {
                 var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
                 foreach (var option in key.Options) cell.Items.Add(option);
@@ -414,23 +428,40 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 依 Type 置灰不適用的列：Options 只給 Enum、Min/Max 只給 Int。
+        /// 依 Type 隱藏用不到的列：Options 只給 Enum、Min/Max 只給數值型別。
+        /// <para>
+        /// 適用性判斷一律問 <see cref="KindRules"/>，與 ToPlain 的區塊取捨共用同一套規則。
+        /// </para>
         /// </summary>
-        private void ApplyRowAvailability(KeyModel key)
+        private void ApplyRowVisibility(KeyModel key)
         {
-            SetRowEnabled(PropertyRow.Options, key.Kind == ValueKind.Enum);
-            SetRowEnabled(PropertyRow.Min, key.Kind == ValueKind.Int);
-            SetRowEnabled(PropertyRow.Max, key.Kind == ValueKind.Int);
+            // 隱藏「目前 cell 所在的列」會讓 DataGridView 擲例外，所以先收掉編輯狀態、
+            // 再把游標挪到永遠可見的第一列。順序不能顛倒，也不該用 catch 吞掉——
+            // 吞掉的話列不會被隱藏，畫面就停在錯的型別上。
+            dgvValueProperty.EndEdit();
+            try
+            {
+                dgvValueProperty.CurrentCell = dgvValueProperty.Rows[(int)PropertyRow.KeyName].Cells[0];
+
+                SetRowVisible(PropertyRow.Options, KindRules.UsesOptions(key.Kind));
+                SetRowVisible(PropertyRow.Min, KindRules.UsesRange(key.Kind));
+                SetRowVisible(PropertyRow.Max, KindRules.UsesRange(key.Kind));
+            }
+            catch
+            { }
         }
 
         /// <summary>
-        /// 設定單列可否編輯，並套上對應底色。
+        /// 設定單列是否顯示。隱藏時順手清掉錯誤標記，免得看不見的紅格擋住 Rendering。
         /// </summary>
-        private void SetRowEnabled(PropertyRow row, bool enabled)
+        private void SetRowVisible(PropertyRow row, bool visible)
         {
+            dgvValueProperty.Rows[(int)row].Visible = visible;
+            if (visible) return;
+
             var cell = ValueCell(row);
-            cell.ReadOnly = !enabled;
-            cell.Style.BackColor = enabled ? dgvValueProperty.DefaultCellStyle.BackColor : DisabledBackColor;
+            cell.ErrorText = string.Empty;
+            cell.Style.BackColor = dgvValueProperty.DefaultCellStyle.BackColor;
         }
 
         /// <summary>
@@ -462,7 +493,14 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 即時驗證編輯中的 cell。不合法就標紅、設 ErrorText 並寫 Log，同時擋下離開編輯。
+        /// 即時驗證編輯中的 cell。不合法就標紅、設 ErrorText 並寫 Log。
+        /// <para>
+        /// <b>刻意不設 <c>e.Cancel</c></b>。擋下離開編輯看似嚴謹，實際上會把人鎖死：
+        /// 有些格子的問題根本不在自己身上——把 Type 改成 Enum 之後 Content 一定驗不過，
+        /// 而要修好它得先去填 Options，偏偏 <c>Cancel</c> 讓游標離不開 Content。
+        /// 改成只標紅、讓人自由移動；真正的關卡是 Rendering／ToPlain 的
+        /// <see cref="HasInvalidCell"/>，以及產碼前的 <see cref="ScriptValidator"/>。
+        /// </para>
         /// </summary>
         private void DgvValueProperty_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
@@ -474,19 +512,47 @@ namespace GroupBoxGenerator
 
             var text = e.FormattedValue == null ? string.Empty : e.FormattedValue.ToString();
             var error = ValidateCell((PropertyRow)e.RowIndex, text, key);
-            var cell = dgvValueProperty.Rows[e.RowIndex].Cells[1];
+
+            MarkCell((PropertyRow)e.RowIndex, error);
+            if (error != null) Log("ERROR " + key.KeyName + ": " + error);
+        }
+
+        /// <summary>
+        /// 依驗證結果更新單一 cell 的紅底與 ErrorText。
+        /// </summary>
+        /// <param name="row">要標記的列。</param>
+        /// <param name="error">錯誤訊息；<c>null</c> 代表合法，會清掉既有標記。</param>
+        private void MarkCell(PropertyRow row, string error)
+        {
+            var cell = ValueCell(row);
 
             if (error == null)
             {
                 cell.ErrorText = string.Empty;
-                cell.Style.BackColor = cell.ReadOnly ? DisabledBackColor : dgvValueProperty.DefaultCellStyle.BackColor;
+                cell.Style.BackColor = cell.ReadOnly ? ReadOnlyBackColor : dgvValueProperty.DefaultCellStyle.BackColor;
                 return;
             }
 
             cell.ErrorText = error;
             cell.Style.BackColor = InvalidBackColor;
-            Log("ERROR " + key.KeyName + ": " + error);
-            e.Cancel = true;
+        }
+
+        /// <summary>
+        /// 重驗目前顯示中的所有可疑列。
+        /// <para>
+        /// 這些欄位彼此牽連——改 Type 會讓 Content 失效、填好 Options 又會讓它復活、
+        /// 改 Min 可能把 Content 擠出範圍。只驗剛編輯完的那一格，紅底就會停在過期的狀態。
+        /// </para>
+        /// </summary>
+        private void RevalidateRows(KeyModel key)
+        {
+            var rows = new[] { PropertyRow.Options, PropertyRow.Min, PropertyRow.Max, PropertyRow.Content };
+
+            foreach (var row in rows)
+            {
+                if (!dgvValueProperty.Rows[(int)row].Visible) continue;
+                MarkCell(row, ValidateCell(row, ValueText(row), key));
+            }
         }
 
         /// <summary>
@@ -499,18 +565,20 @@ namespace GroupBoxGenerator
             switch (row)
             {
                 case PropertyRow.Options:
-                    if (kind == ValueKind.Enum && SplitOptions(text).Count == 0)
+                    if (KindRules.UsesOptions(kind) && SplitOptions(text).Count == 0)
                         return "Type is Enum but Options is empty";
                     return null;
 
                 case PropertyRow.Min:
                 case PropertyRow.Max:
-                    if (kind != ValueKind.Int) return null;
-                    int bound;
-                    if (!int.TryParse(text, out bound)) return "'" + text + "' is not a valid int";
-                    var min = row == PropertyRow.Min ? bound : ParseIntOr(ValueText(PropertyRow.Min), int.MinValue);
-                    var max = row == PropertyRow.Max ? bound : ParseIntOr(ValueText(PropertyRow.Max), int.MaxValue);
-                    if (min > max) return "Min " + min + " is greater than Max " + max;
+                    if (!KindRules.UsesRange(kind)) return null;
+                    double bound;
+                    if (!KindRules.TryParseBound(text, out bound))
+                        return "'" + text + "' is not a valid number (use -Inf / Inf for unbounded)";
+                    var min = row == PropertyRow.Min ? bound : BoundOr(PropertyRow.Min, KindRules.DefaultMin(kind));
+                    var max = row == PropertyRow.Max ? bound : BoundOr(PropertyRow.Max, KindRules.DefaultMax(kind));
+                    if (min > max)
+                        return "Min " + KindRules.FormatBound(min) + " is greater than Max " + KindRules.FormatBound(max);
                     return null;
 
                 case PropertyRow.Content:
@@ -518,7 +586,7 @@ namespace GroupBoxGenerator
 
                 case PropertyRow.Type:
                     if (!Enum.GetNames(typeof(ValueKind)).Contains(text))
-                        return "'" + text + "' is not one of Text/Int/Bool/Enum";
+                        return "'" + text + "' is not one of Text/Int/Double/Bool/Enum";
                     return null;
 
                 default:
@@ -539,13 +607,16 @@ namespace GroupBoxGenerator
                     return null;
 
                 case ValueKind.Int:
-                    int content;
-                    if (!int.TryParse(text, out content)) return "Content '" + text + "' is not a valid int";
-                    var min = ParseIntOr(ValueText(PropertyRow.Min), int.MinValue);
-                    var max = ParseIntOr(ValueText(PropertyRow.Max), int.MaxValue);
-                    if (content < min || content > max)
-                        return "Content " + content + " is outside [" + min + ", " + max + "]";
-                    return null;
+                    int integer;
+                    if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
+                        return "Content '" + text + "' is not a valid int";
+                    return CheckRange(kind, integer, text);
+
+                case ValueKind.Double:
+                    double real;
+                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out real))
+                        return "Content '" + text + "' is not a valid number";
+                    return CheckRange(kind, real, text);
 
                 case ValueKind.Bool:
                     bool parsed;
@@ -556,6 +627,21 @@ namespace GroupBoxGenerator
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// 檢查數值是否落在 Min/Max 之間。
+        /// </summary>
+        private string CheckRange(ValueKind kind, double value, string text)
+        {
+            var min = BoundOr(PropertyRow.Min, KindRules.DefaultMin(kind));
+            var max = BoundOr(PropertyRow.Max, KindRules.DefaultMax(kind));
+            if (value < min || value > max)
+            {
+                return "Content " + text + " is outside ["
+                    + KindRules.FormatBound(min) + ", " + KindRules.FormatBound(max) + "]";
+            }
+            return null;
         }
 
         /// <summary>
@@ -570,35 +656,67 @@ namespace GroupBoxGenerator
 
             switch ((PropertyRow)e.RowIndex)
             {
+                case PropertyRow.Name:
+                    key.Name = ValueText(PropertyRow.Name);
+                    break;
+
                 case PropertyRow.Type:
                     key.Kind = ParseKind(ValueText(PropertyRow.Type), key.Kind);
-                    _suspendGridEvents = true;
-                    try
-                    {
-                        ApplyContentCell(key);
-                        ApplyRowAvailability(key);
-                    }
-                    finally
-                    {
-                        _suspendGridEvents = false;
-                    }
+                    // 換型別等於換一組邊界慣例（Int 用 int 極值、Double 用 ±Inf），舊值留著只會誤導。
+                    key.Min = KindRules.DefaultMin(key.Kind);
+                    key.Max = KindRules.DefaultMax(key.Kind);
+                    RefreshRows(key, true);
                     break;
 
                 case PropertyRow.Options:
                     key.Options = SplitOptions(ValueText(PropertyRow.Options));
+                    // Content 那一格的候選來源就是這裡，改完必須重建，否則下拉會停在舊清單。
+                    RefreshRows(key, false);
                     break;
 
                 case PropertyRow.Min:
-                    key.Min = ParseIntOr(ValueText(PropertyRow.Min), int.MinValue);
+                    key.Min = BoundOr(PropertyRow.Min, KindRules.DefaultMin(key.Kind));
+                    RevalidateRows(key);
                     break;
 
                 case PropertyRow.Max:
-                    key.Max = ParseIntOr(ValueText(PropertyRow.Max), int.MaxValue);
+                    key.Max = BoundOr(PropertyRow.Max, KindRules.DefaultMax(key.Kind));
+                    RevalidateRows(key);
                     break;
 
                 case PropertyRow.Content:
                     key.Content = ValueText(PropertyRow.Content);
                     break;
+
+                case PropertyRow.Description:
+                    key.Description = ValueText(PropertyRow.Description);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 重建 Content 那一格、套用列可見性，最後重驗。填表期間關掉事件避免遞迴。
+        /// </summary>
+        /// <param name="key">目前選取的 Key。</param>
+        /// <param name="refreshBounds">是否把 Min/Max 兩格的文字同步成 <paramref name="key"/> 的新值。</param>
+        private void RefreshRows(KeyModel key, bool refreshBounds)
+        {
+            _suspendGridEvents = true;
+            try
+            {
+                if (refreshBounds)
+                {
+                    ValueCell(PropertyRow.Min).Value = KindRules.FormatBound(key.Min);
+                    ValueCell(PropertyRow.Max).Value = KindRules.FormatBound(key.Max);
+                }
+
+                ApplyContentCell(key);
+                ApplyRowVisibility(key);
+                RevalidateRows(key);
+            }
+            finally
+            {
+                _suspendGridEvents = false;
             }
         }
 
@@ -606,6 +724,17 @@ namespace GroupBoxGenerator
         /// 產生 Script，再依 Script 畫出 Preview。
         /// </summary>
         private void BtnRendering_Click(object sender, EventArgs e)
+        {
+            RunRendering(true);
+        }
+
+        /// <summary>
+        /// Rendering 的本體。
+        /// </summary>
+        /// <param name="switchTab">
+        /// 完成後是否切到 Preview 分頁。Analysis 自動觸發時為 <c>false</c>，避免打斷 Config 的檢視。
+        /// </param>
+        private void RunRendering(bool switchTab)
         {
             Log("Rendering start");
 
@@ -644,7 +773,7 @@ namespace GroupBoxGenerator
                 script.Fields.Count, script.Layout.GroupBoxWidth, script.Layout.GroupBoxHeight));
 
             RenderPreview();
-            tbAnalysisResult.SelectedTab = tpPreview;
+            if (switchTab) tbAnalysisResult.SelectedTab = tpPreview;
             Log("Rendering done");
         }
 
@@ -653,13 +782,13 @@ namespace GroupBoxGenerator
         /// </summary>
         private void RenderPreview()
         {
-            tpPreview.Controls.Clear();
+            pnlPreview.Controls.Clear();
             if (_script == null) return;
-            tpPreview.Controls.Add(GroupBoxRenderer.Build(_script, ttKeyInfo));
+            pnlPreview.Controls.Add(GroupBoxRenderer.Build(_script, ttKeyInfo));
         }
 
         /// <summary>
-        /// 設定當下 Script，同步 Script 分頁的文字與 Save 按鈕狀態。
+        /// 設定當下 Script，同步 Script 分頁的文字與按鈕狀態。
         /// </summary>
         private void SetScript(GenerationScript script)
         {
@@ -670,15 +799,67 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 檢查屬性表是否還有標紅的 cell。
+        /// 檢查屬性表是否還有標紅的 cell。隱藏的列不算，那些欄位對目前 Type 沒有意義。
         /// </summary>
         private bool HasInvalidCell()
         {
             foreach (DataGridViewRow row in dgvValueProperty.Rows)
             {
+                if (!row.Visible) continue;
                 if (!string.IsNullOrEmpty(row.Cells[1].ErrorText)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// 把 Config 分頁當下內容反寫成 ini 文字，填進 <c>txtPlain</c>。
+        /// <para>
+        /// 來源是 <see cref="_model"/> 而非 Script：ToPlain 是 Analysis 的反向，
+        /// 且候選值的逐項說明只存在 model 裡（Script 不帶它）。
+        /// </para>
+        /// </summary>
+        private void BtnToPlain_Click(object sender, EventArgs e)
+        {
+            Log("ToPlain start");
+
+            if (_model == null)
+            {
+                Log("ERROR no section; press Analysis first");
+                return;
+            }
+
+            if (HasInvalidCell())
+            {
+                Log("ERROR grid has invalid cells; fix them before writing back");
+                return;
+            }
+
+            txtPlain.Text = IniWriter.Write(_model);
+            txtPlain.Select(0, 0);
+            tbSource.SelectedTab = tpPlain;
+            Log(string.Format("ToPlain done: {0} keys", _model.Keys.Count));
+        }
+
+        /// <summary>
+        /// 把當下 Script 畫成一棵離線的控制項樹，放上剪貼簿供 Visual Studio 設計工具貼上。
+        /// </summary>
+        private void BtnCopy_Click(object sender, EventArgs e)
+        {
+            if (_script == null)
+            {
+                Log("ERROR no script; press Rendering or load a script first");
+                return;
+            }
+
+            string error;
+            if (!ClipboardExporter.CopyToClipboard(_script, out error))
+            {
+                Log("ERROR copy failed: " + error);
+                return;
+            }
+
+            ttCopied.Show("已複製", btnCopy, 0, -28, 1500);
+            Log("Copied " + _script.Layout.GroupBoxName + " to clipboard");
         }
 
         /// <summary>
@@ -820,12 +1001,12 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 解析整數，失敗時退回指定值。
+        /// 讀某一列的邊界值，讀不出來時退回指定值。
         /// </summary>
-        private static int ParseIntOr(string text, int fallback)
+        private double BoundOr(PropertyRow row, double fallback)
         {
-            int value;
-            return int.TryParse(text, out value) ? value : fallback;
+            double value;
+            return KindRules.TryParseBound(ValueText(row), out value) ? value : fallback;
         }
 
         /// <summary>
