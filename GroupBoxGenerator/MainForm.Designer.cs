@@ -28,6 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
+            this.components = new System.ComponentModel.Container();
             this.msMenu = new System.Windows.Forms.MenuStrip();
             this.tsmiWindow = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiLayoutSetting = new System.Windows.Forms.ToolStripMenuItem();
@@ -68,6 +69,21 @@
             this.txtSectionName = new System.Windows.Forms.TextBox();
             this.txtSectionComment = new System.Windows.Forms.TextBox();
             this.btnRendering = new System.Windows.Forms.Button();
+            this.lblSection = new System.Windows.Forms.Label();
+            this.lblNamespace = new System.Windows.Forms.Label();
+            this.txtNamespace = new System.Windows.Forms.TextBox();
+            this.lblBaseName = new System.Windows.Forms.Label();
+            this.txtBaseName = new System.Windows.Forms.TextBox();
+            this.lblComment = new System.Windows.Forms.Label();
+            this.tlpKeyProperty = new System.Windows.Forms.TableLayoutPanel();
+            this.colProperty = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.colValue = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.tpScript = new System.Windows.Forms.TabPage();
+            this.pnlScriptTools = new System.Windows.Forms.FlowLayoutPanel();
+            this.btnLoadScript = new System.Windows.Forms.Button();
+            this.btnSaveScript = new System.Windows.Forms.Button();
+            this.txtScript = new System.Windows.Forms.TextBox();
+            this.ttKeyInfo = new System.Windows.Forms.ToolTip(this.components);
             this.msMenu.SuspendLayout();
             this.tsStatus.SuspendLayout();
             this.tlpMain.SuspendLayout();
@@ -90,6 +106,9 @@
             this.tbAnalysisResult.SuspendLayout();
             this.tpConfig.SuspendLayout();
             this.tableLayoutPanel3.SuspendLayout();
+            this.tlpKeyProperty.SuspendLayout();
+            this.tpScript.SuspendLayout();
+            this.pnlScriptTools.SuspendLayout();
             this.SuspendLayout();
             // 
             // msMenu
@@ -356,13 +375,24 @@
             // 
             // dgvValueProperty
             // 
+            this.dgvValueProperty.AllowUserToAddRows = false;
+            this.dgvValueProperty.AllowUserToDeleteRows = false;
+            this.dgvValueProperty.AllowUserToResizeRows = false;
             this.dgvValueProperty.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.dgvValueProperty.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.colProperty,
+            this.colValue});
+            this.dgvValueProperty.MultiSelect = false;
+            this.dgvValueProperty.RowHeadersVisible = false;
+            this.dgvValueProperty.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.CellSelect;
             this.dgvValueProperty.Dock = System.Windows.Forms.DockStyle.Fill;
             this.dgvValueProperty.Location = new System.Drawing.Point(128, 95);
             this.dgvValueProperty.Name = "dgvValueProperty";
             this.dgvValueProperty.RowTemplate.Height = 24;
             this.dgvValueProperty.Size = new System.Drawing.Size(257, 191);
             this.dgvValueProperty.TabIndex = 0;
+            this.dgvValueProperty.CellEndEdit += new System.Windows.Forms.DataGridViewCellEventHandler(this.DgvValueProperty_CellEndEdit);
+            this.dgvValueProperty.CellValidating += new System.Windows.Forms.DataGridViewCellValidatingEventHandler(this.DgvValueProperty_CellValidating);
             // 
             // tableLayoutPanel2
             // 
@@ -416,6 +446,7 @@
             // 
             this.tbAnalysisResult.Controls.Add(this.tpConfig);
             this.tbAnalysisResult.Controls.Add(this.tpPreview);
+            this.tbAnalysisResult.Controls.Add(this.tpScript);
             this.tbAnalysisResult.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tbAnalysisResult.Location = new System.Drawing.Point(3, 38);
             this.tbAnalysisResult.Name = "tbAnalysisResult";
@@ -453,24 +484,109 @@
             this.lstKeyList.Name = "lstKeyList";
             this.lstKeyList.Size = new System.Drawing.Size(119, 191);
             this.lstKeyList.TabIndex = 1;
+            this.lstKeyList.SelectedIndexChanged += new System.EventHandler(this.LstKeyList_SelectedIndexChanged);
             // 
             // tableLayoutPanel3
             // 
             this.tableLayoutPanel3.ColumnCount = 2;
-            this.tableLayoutPanel3.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 32.2165F));
-            this.tableLayoutPanel3.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 67.78351F));
-            this.tableLayoutPanel3.Controls.Add(this.lstKeyList, 0, 1);
-            this.tableLayoutPanel3.Controls.Add(this.dgvValueProperty, 1, 1);
-            this.tableLayoutPanel3.Controls.Add(this.txtSectionName, 0, 0);
-            this.tableLayoutPanel3.Controls.Add(this.txtSectionComment, 1, 0);
+            this.tableLayoutPanel3.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 78F));
+            this.tableLayoutPanel3.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tableLayoutPanel3.Controls.Add(this.lblSection, 0, 0);
+            this.tableLayoutPanel3.Controls.Add(this.txtSectionName, 1, 0);
+            this.tableLayoutPanel3.Controls.Add(this.lblNamespace, 0, 1);
+            this.tableLayoutPanel3.Controls.Add(this.txtNamespace, 1, 1);
+            this.tableLayoutPanel3.Controls.Add(this.lblBaseName, 0, 2);
+            this.tableLayoutPanel3.Controls.Add(this.txtBaseName, 1, 2);
+            this.tableLayoutPanel3.Controls.Add(this.lblComment, 0, 3);
+            this.tableLayoutPanel3.Controls.Add(this.txtSectionComment, 1, 3);
+            this.tableLayoutPanel3.Controls.Add(this.tlpKeyProperty, 0, 4);
+            this.tableLayoutPanel3.SetColumnSpan(this.tlpKeyProperty, 2);
             this.tableLayoutPanel3.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tableLayoutPanel3.Location = new System.Drawing.Point(3, 3);
             this.tableLayoutPanel3.Name = "tableLayoutPanel3";
-            this.tableLayoutPanel3.RowCount = 2;
-            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 31.83391F));
-            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 68.16609F));
+            this.tableLayoutPanel3.RowCount = 5;
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 64F));
+            this.tableLayoutPanel3.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.tableLayoutPanel3.Size = new System.Drawing.Size(388, 289);
             this.tableLayoutPanel3.TabIndex = 2;
+            // 
+            // lblSection
+            // 
+            this.lblSection.AutoSize = true;
+            this.lblSection.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblSection.Name = "lblSection";
+            this.lblSection.TabIndex = 0;
+            this.lblSection.Text = "Section";
+            this.lblSection.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // lblNamespace
+            // 
+            this.lblNamespace.AutoSize = true;
+            this.lblNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblNamespace.Name = "lblNamespace";
+            this.lblNamespace.TabIndex = 2;
+            this.lblNamespace.Text = "Namespace";
+            this.lblNamespace.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // lblBaseName
+            // 
+            this.lblBaseName.AutoSize = true;
+            this.lblBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblBaseName.Name = "lblBaseName";
+            this.lblBaseName.TabIndex = 4;
+            this.lblBaseName.Text = "BaseName";
+            this.lblBaseName.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // lblComment
+            // 
+            this.lblComment.AutoSize = true;
+            this.lblComment.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblComment.Name = "lblComment";
+            this.lblComment.TabIndex = 6;
+            this.lblComment.Text = "Comment";
+            this.lblComment.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // txtNamespace
+            // 
+            this.txtNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtNamespace.Name = "txtNamespace";
+            this.txtNamespace.TabIndex = 3;
+            // 
+            // txtBaseName
+            // 
+            this.txtBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtBaseName.Name = "txtBaseName";
+            this.txtBaseName.TabIndex = 5;
+            // 
+            // tlpKeyProperty
+            // 
+            this.tlpKeyProperty.ColumnCount = 2;
+            this.tlpKeyProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 32F));
+            this.tlpKeyProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 68F));
+            this.tlpKeyProperty.Controls.Add(this.lstKeyList, 0, 0);
+            this.tlpKeyProperty.Controls.Add(this.dgvValueProperty, 1, 0);
+            this.tlpKeyProperty.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tlpKeyProperty.Margin = new System.Windows.Forms.Padding(0);
+            this.tlpKeyProperty.Name = "tlpKeyProperty";
+            this.tlpKeyProperty.RowCount = 1;
+            this.tlpKeyProperty.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpKeyProperty.TabIndex = 8;
+            // 
+            // colProperty
+            // 
+            this.colProperty.HeaderText = "Property";
+            this.colProperty.Name = "colProperty";
+            this.colProperty.ReadOnly = true;
+            this.colProperty.Width = 80;
+            // 
+            // colValue
+            // 
+            this.colValue.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+            this.colValue.HeaderText = "Value";
+            this.colValue.Name = "colValue";
             // 
             // txtSectionName
             // 
@@ -484,8 +600,8 @@
             // txtSectionComment
             // 
             this.txtSectionComment.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.txtSectionComment.Location = new System.Drawing.Point(128, 3);
             this.txtSectionComment.Multiline = true;
+            this.txtSectionComment.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
             this.txtSectionComment.Name = "txtSectionComment";
             this.txtSectionComment.ReadOnly = true;
             this.txtSectionComment.Size = new System.Drawing.Size(257, 86);
@@ -500,6 +616,60 @@
             this.btnRendering.Text = "Rendering";
             this.btnRendering.UseVisualStyleBackColor = true;
             this.btnRendering.Click += new System.EventHandler(this.BtnRendering_Click);
+            // 
+            // tpScript
+            // 
+            this.tpScript.Controls.Add(this.txtScript);
+            this.tpScript.Controls.Add(this.pnlScriptTools);
+            this.tpScript.Location = new System.Drawing.Point(4, 22);
+            this.tpScript.Name = "tpScript";
+            this.tpScript.Padding = new System.Windows.Forms.Padding(3);
+            this.tpScript.Size = new System.Drawing.Size(394, 295);
+            this.tpScript.TabIndex = 2;
+            this.tpScript.Text = "Script";
+            this.tpScript.UseVisualStyleBackColor = true;
+            // 
+            // pnlScriptTools
+            // 
+            this.pnlScriptTools.Controls.Add(this.btnLoadScript);
+            this.pnlScriptTools.Controls.Add(this.btnSaveScript);
+            this.pnlScriptTools.Dock = System.Windows.Forms.DockStyle.Top;
+            this.pnlScriptTools.Location = new System.Drawing.Point(3, 3);
+            this.pnlScriptTools.Name = "pnlScriptTools";
+            this.pnlScriptTools.Size = new System.Drawing.Size(388, 30);
+            this.pnlScriptTools.TabIndex = 0;
+            // 
+            // btnLoadScript
+            // 
+            this.btnLoadScript.Name = "btnLoadScript";
+            this.btnLoadScript.Size = new System.Drawing.Size(85, 23);
+            this.btnLoadScript.TabIndex = 0;
+            this.btnLoadScript.Text = "Load Script";
+            this.btnLoadScript.UseVisualStyleBackColor = true;
+            this.btnLoadScript.Click += new System.EventHandler(this.BtnLoadScript_Click);
+            // 
+            // btnSaveScript
+            // 
+            this.btnSaveScript.Enabled = false;
+            this.btnSaveScript.Name = "btnSaveScript";
+            this.btnSaveScript.Size = new System.Drawing.Size(85, 23);
+            this.btnSaveScript.TabIndex = 1;
+            this.btnSaveScript.Text = "Save Script";
+            this.btnSaveScript.UseVisualStyleBackColor = true;
+            this.btnSaveScript.Click += new System.EventHandler(this.BtnSaveScript_Click);
+            // 
+            // txtScript
+            // 
+            this.txtScript.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtScript.Font = new System.Drawing.Font("Consolas", 9F);
+            this.txtScript.Location = new System.Drawing.Point(3, 33);
+            this.txtScript.Multiline = true;
+            this.txtScript.Name = "txtScript";
+            this.txtScript.ReadOnly = true;
+            this.txtScript.ScrollBars = System.Windows.Forms.ScrollBars.Both;
+            this.txtScript.Size = new System.Drawing.Size(388, 259);
+            this.txtScript.TabIndex = 1;
+            this.txtScript.WordWrap = false;
             // 
             // MainForm
             // 
@@ -536,6 +706,11 @@
             this.tbAnalysisResult.ResumeLayout(false);
             this.tpConfig.ResumeLayout(false);
             this.tableLayoutPanel3.ResumeLayout(false);
+            this.tableLayoutPanel3.PerformLayout();
+            this.tlpKeyProperty.ResumeLayout(false);
+            this.tpScript.ResumeLayout(false);
+            this.tpScript.PerformLayout();
+            this.pnlScriptTools.ResumeLayout(false);
             this.tableLayoutPanel3.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -584,6 +759,21 @@
         private System.Windows.Forms.TextBox txtSectionName;
         private System.Windows.Forms.TextBox txtSectionComment;
         private System.Windows.Forms.Button btnRendering;
+        private System.Windows.Forms.Label lblSection;
+        private System.Windows.Forms.Label lblNamespace;
+        private System.Windows.Forms.TextBox txtNamespace;
+        private System.Windows.Forms.Label lblBaseName;
+        private System.Windows.Forms.TextBox txtBaseName;
+        private System.Windows.Forms.Label lblComment;
+        private System.Windows.Forms.TableLayoutPanel tlpKeyProperty;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colProperty;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colValue;
+        private System.Windows.Forms.TabPage tpScript;
+        private System.Windows.Forms.FlowLayoutPanel pnlScriptTools;
+        private System.Windows.Forms.Button btnLoadScript;
+        private System.Windows.Forms.Button btnSaveScript;
+        private System.Windows.Forms.TextBox txtScript;
+        private System.Windows.Forms.ToolTip ttKeyInfo;
     }
 }
 

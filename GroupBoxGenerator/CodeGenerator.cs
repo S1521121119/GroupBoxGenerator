@@ -1,0 +1,541 @@
+﻿using System;
+using System.Linq;
+using System.Text;
+
+namespace GroupBoxGenerator
+{
+    /// <summary>
+    /// 依 <see cref="GenerationScript"/> 產出三個 .cs 檔的內容。
+    /// <para>
+    /// 本類別<b>只讀腳本</b>：不得引用 SectionModel，也不得呼叫 NamingHelper 或 LayoutMetrics。
+    /// 所有類別名、欄位名、方法名與座標都直接輸出腳本裡的字面值，這裡不做任何推導或計算。
+    /// </para>
+    /// </summary>
+    public static class CodeGenerator
+    {
+        /// <summary>取 UserControl 檔名。</summary>
+        public static string ControlFileName(GenerationScript script)
+        {
+            return script.ControlClassName + ".cs";
+        }
+
+        /// <summary>取 Designer 檔名。</summary>
+        public static string DesignerFileName(GenerationScript script)
+        {
+            return script.ControlClassName + ".Designer.cs";
+        }
+
+        /// <summary>取 Presenter 檔名。</summary>
+        public static string PresenterFileName(GenerationScript script)
+        {
+            return script.PresenterClassName + ".cs";
+        }
+
+        /// <summary>
+        /// 產生 <c>{ControlClassName}.cs</c>：UserControl 本體、公開的 Presenter 與逐欄位的 Update/Get 方法。
+        /// </summary>
+        public static string GenerateControl(GenerationScript script)
+        {
+            var builder = new StringBuilder();
+
+            builder.AppendLine("using System;");
+            builder.AppendLine("using System.Windows.Forms;");
+            builder.AppendLine();
+            builder.AppendLine("namespace " + script.Namespace);
+            builder.AppendLine("{");
+            builder.AppendLine("    /// <summary>");
+            builder.AppendLine("    /// " + script.SectionName + " 設定的輸入介面。");
+            builder.AppendLine("    /// </summary>");
+            builder.AppendLine("    public partial class " + script.ControlClassName + " : UserControl");
+            builder.AppendLine("    {");
+            builder.AppendLine("        private readonly " + script.PresenterClassName + " _presenter;");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 這個控制項專屬的 Presenter，供宿主整組存取設定值。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public " + script.PresenterClassName + " Presenter => _presenter;");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 建立控制項並掛上 Presenter。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public " + script.ControlClassName + "()");
+            builder.AppendLine("        {");
+            builder.AppendLine("            InitializeComponent();");
+            builder.AppendLine("            _presenter = new " + script.PresenterClassName + "(this);");
+            builder.AppendLine("        }");
+
+            foreach (var field in script.Fields)
+            {
+                AppendUpdateMethod(builder, field);
+                AppendGetMethod(builder, field);
+            }
+
+            builder.AppendLine("    }");
+            builder.AppendLine("}");
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// 產出單一欄位的 Update 方法（Setting → View），使用 <c>Action</c> 遞迴自呼叫的固定結構。
+        /// </summary>
+        private static void AppendUpdateMethod(StringBuilder builder, ScriptField field)
+        {
+            var control = field.ControlName;
+
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 寫入 " + field.KeyName + " 的值。可從任意執行緒呼叫。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public void Update" + field.PropertyName + "Value(" + ClrTypeOf(field) + " value)");
+            builder.AppendLine("        {");
+            builder.AppendLine("            if (" + control + ".InvokeRequired)");
+            builder.AppendLine("            {");
+            builder.AppendLine("                " + control + ".Invoke(new Action(() => Update" + field.PropertyName + "Value(value)));");
+            builder.AppendLine("            }");
+            builder.AppendLine("            else");
+            builder.AppendLine("            {");
+            builder.AppendLine("                " + AssignToControl(field) + ";");
+            builder.AppendLine("            }");
+            builder.AppendLine("        }");
+        }
+
+        /// <summary>
+        /// 產出單一欄位的 Get 方法（View → Setting）。一律用區域變數捱回，不用 <c>Func</c>。
+        /// </summary>
+        private static void AppendGetMethod(StringBuilder builder, ScriptField field)
+        {
+            var control = field.ControlName;
+            var clrType = ClrTypeOf(field);
+
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 讀出 " + field.KeyName + " 目前的值。可從任意執行緒呼叫。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public " + clrType + " Get" + field.PropertyName + "Value()");
+            builder.AppendLine("        {");
+            builder.AppendLine("            var result = default(" + clrType + ");");
+            builder.AppendLine("            if (" + control + ".InvokeRequired)");
+            builder.AppendLine("            {");
+            builder.AppendLine("                " + control + ".Invoke(new Action(() => result = Get" + field.PropertyName + "Value()));");
+            builder.AppendLine("            }");
+            builder.AppendLine("            else");
+            builder.AppendLine("            {");
+            builder.AppendLine("                result = " + ReadFromControl(field) + ";");
+            builder.AppendLine("            }");
+            builder.AppendLine("            return result;");
+            builder.AppendLine("        }");
+        }
+
+        /// <summary>
+        /// 產生 <c>{ControlClassName}.Designer.cs</c>：版面全部取自腳本的座標，這裡不算任何公式。
+        /// </summary>
+        public static string GenerateDesigner(GenerationScript script)
+        {
+            var layout = script.Layout;
+            var builder = new StringBuilder();
+            var numericFields = script.Fields.Where(x => ScriptKind.Is(x.Kind, ScriptKind.Int)).ToList();
+
+            builder.AppendLine("namespace " + script.Namespace);
+            builder.AppendLine("{");
+            builder.AppendLine("    partial class " + script.ControlClassName);
+            builder.AppendLine("    {");
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// Required designer variable.");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        private System.ComponentModel.IContainer components = null;");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// Clean up any resources being used.");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        /// <param name=\"disposing\">true if managed resources should be disposed; otherwise, false.</param>");
+            builder.AppendLine("        protected override void Dispose(bool disposing)");
+            builder.AppendLine("        {");
+            builder.AppendLine("            if (disposing && (components != null))");
+            builder.AppendLine("            {");
+            builder.AppendLine("                components.Dispose();");
+            builder.AppendLine("            }");
+            builder.AppendLine("            base.Dispose(disposing);");
+            builder.AppendLine("        }");
+            builder.AppendLine();
+            builder.AppendLine("        #region Component Designer generated code");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// Required method for Designer support - do not modify");
+            builder.AppendLine("        /// the contents of this method with the code editor.");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        private void InitializeComponent()");
+            builder.AppendLine("        {");
+            builder.AppendLine("            this." + layout.GroupBoxName + " = new System.Windows.Forms.GroupBox();");
+
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("            this." + field.LabelName + " = new System.Windows.Forms.Label();");
+                builder.AppendLine("            this." + field.ControlName + " = new " + WinFormsTypeOf(field) + "();");
+            }
+
+            builder.AppendLine("            this." + layout.GroupBoxName + ".SuspendLayout();");
+            foreach (var field in numericFields)
+            {
+                builder.AppendLine("            ((System.ComponentModel.ISupportInitialize)(this." + field.ControlName + ")).BeginInit();");
+            }
+            builder.AppendLine("            this.SuspendLayout();");
+            builder.AppendLine("            // ");
+            builder.AppendLine("            // " + layout.GroupBoxName);
+            builder.AppendLine("            // ");
+
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("            this." + layout.GroupBoxName + ".Controls.Add(this." + field.LabelName + ");");
+                builder.AppendLine("            this." + layout.GroupBoxName + ".Controls.Add(this." + field.ControlName + ");");
+            }
+
+            builder.AppendLine("            this." + layout.GroupBoxName + ".Location = new System.Drawing.Point(0, 0);");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".Padding = new System.Windows.Forms.Padding(0);");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".Name = \"" + layout.GroupBoxName + "\";");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".Size = new System.Drawing.Size(" + layout.GroupBoxWidth + ", " + layout.GroupBoxHeight + ");");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".TabIndex = 0;");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".TabStop = false;");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".Text = " + Literal(layout.GroupBoxText) + ";");
+
+            var tabIndex = 0;
+            foreach (var field in script.Fields)
+            {
+                AppendLabelDesigner(builder, field, tabIndex++);
+                AppendControlDesigner(builder, field, tabIndex++);
+            }
+
+            builder.AppendLine("            // ");
+            builder.AppendLine("            // " + script.ControlClassName);
+            builder.AppendLine("            // ");
+            builder.AppendLine("            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);");
+            builder.AppendLine("            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;");
+            builder.AppendLine("            this.Controls.Add(this." + layout.GroupBoxName + ");");
+            builder.AppendLine("            this.Name = \"" + script.ControlClassName + "\";");
+            builder.AppendLine("            this.Size = new System.Drawing.Size(" + layout.GroupBoxWidth + ", " + layout.GroupBoxHeight + ");");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".ResumeLayout(false);");
+            builder.AppendLine("            this." + layout.GroupBoxName + ".PerformLayout();");
+            foreach (var field in numericFields)
+            {
+                builder.AppendLine("            ((System.ComponentModel.ISupportInitialize)(this." + field.ControlName + ")).EndInit();");
+            }
+            builder.AppendLine("            this.ResumeLayout(false);");
+            builder.AppendLine("        }");
+            builder.AppendLine();
+            builder.AppendLine("        #endregion");
+            builder.AppendLine();
+            builder.AppendLine("        private System.Windows.Forms.GroupBox " + layout.GroupBoxName + ";");
+
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("        private System.Windows.Forms.Label " + field.LabelName + ";");
+                builder.AppendLine("        private " + WinFormsTypeOf(field) + " " + field.ControlName + ";");
+            }
+
+            builder.AppendLine("    }");
+            builder.AppendLine("}");
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// 產出單一 Label 的 Designer 片段。座標直接輸出腳本裡的數字。
+        /// </summary>
+        private static void AppendLabelDesigner(StringBuilder builder, ScriptField field, int tabIndex)
+        {
+            builder.AppendLine("            // ");
+            builder.AppendLine("            // " + field.LabelName);
+            builder.AppendLine("            // ");
+            builder.AppendLine("            this." + field.LabelName + ".Location = new System.Drawing.Point(" + field.LabelBounds.X + ", " + field.LabelBounds.Y + ");");
+            builder.AppendLine("            this." + field.LabelName + ".Name = \"" + field.LabelName + "\";");
+            builder.AppendLine("            this." + field.LabelName + ".Size = new System.Drawing.Size(" + field.LabelBounds.Width + ", " + field.LabelBounds.Height + ");");
+            builder.AppendLine("            this." + field.LabelName + ".TabIndex = " + tabIndex + ";");
+            builder.AppendLine("            this." + field.LabelName + ".Text = " + Literal(field.LabelText) + ";");
+            builder.AppendLine("            this." + field.LabelName + ".TextAlign = System.Drawing.ContentAlignment.MiddleRight;");
+        }
+
+        /// <summary>
+        /// 產出單一輸入控制項的 Designer 片段。
+        /// </summary>
+        private static void AppendControlDesigner(StringBuilder builder, ScriptField field, int tabIndex)
+        {
+            var name = field.ControlName;
+
+            builder.AppendLine("            // ");
+            builder.AppendLine("            // " + name);
+            builder.AppendLine("            // ");
+
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum))
+            {
+                builder.AppendLine("            this." + name + ".DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;");
+                builder.AppendLine("            this." + name + ".FormattingEnabled = true;");
+                builder.AppendLine("            this." + name + ".Items.AddRange(new object[] {");
+                for (var i = 0; i < field.Options.Count; i++)
+                {
+                    var separator = i == field.Options.Count - 1 ? "});" : ",";
+                    builder.AppendLine("            " + field.EnumTypeName + "." + field.Options[i].Member + separator);
+                }
+            }
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Bool))
+            {
+                builder.AppendLine("            this." + name + ".AutoSize = false;");
+                builder.AppendLine("            this." + name + ".Checked = " + BoolLiteral(field.Content) + ";");
+                builder.AppendLine("            this." + name + ".CheckState = System.Windows.Forms.CheckState." + (ParseBool(field.Content) ? "Checked" : "Unchecked") + ";");
+            }
+
+            builder.AppendLine("            this." + name + ".Location = new System.Drawing.Point(" + field.ControlBounds.X + ", " + field.ControlBounds.Y + ");");
+
+            if (ScriptKind.Is(field.Kind, ScriptKind.Int))
+            {
+                builder.AppendLine("            this." + name + ".Maximum = " + DecimalLiteral(field.Max ?? int.MaxValue) + ";");
+                builder.AppendLine("            this." + name + ".Minimum = " + DecimalLiteral(field.Min ?? int.MinValue) + ";");
+            }
+
+            builder.AppendLine("            this." + name + ".Name = \"" + name + "\";");
+            builder.AppendLine("            this." + name + ".Size = new System.Drawing.Size(" + field.ControlBounds.Width + ", " + field.ControlBounds.Height + ");");
+            builder.AppendLine("            this." + name + ".TabIndex = " + tabIndex + ";");
+
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum))
+            {
+                builder.AppendLine("            this." + name + ".SelectedIndex = " + SelectedIndexOf(field) + ";");
+            }
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Bool))
+            {
+                builder.AppendLine("            this." + name + ".Text = \"\";");
+                builder.AppendLine("            this." + name + ".UseVisualStyleBackColor = true;");
+            }
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Int))
+            {
+                builder.AppendLine("            this." + name + ".Value = " + DecimalLiteral(ClampedInt(field)) + ";");
+            }
+            else
+            {
+                builder.AppendLine("            this." + name + ".Text = " + Literal(field.Content) + ";");
+            }
+        }
+
+        /// <summary>
+        /// 產生 <c>{PresenterClassName}.cs</c>：各 enum 型別、POCO 與 Presenter 三段同檔。
+        /// </summary>
+        public static string GeneratePresenter(GenerationScript script)
+        {
+            var builder = new StringBuilder();
+
+            builder.AppendLine("namespace " + script.Namespace);
+            builder.AppendLine("{");
+
+            foreach (var field in script.Fields.Where(x => ScriptKind.Is(x.Kind, ScriptKind.Enum)))
+            {
+                builder.AppendLine("    /// <summary>");
+                builder.AppendLine("    /// " + field.KeyName + " 的候選值。");
+                builder.AppendLine("    /// </summary>");
+                builder.AppendLine("    public enum " + field.EnumTypeName);
+                builder.AppendLine("    {");
+                for (var i = 0; i < field.Options.Count; i++)
+                {
+                    var option = field.Options[i];
+                    var separator = i == field.Options.Count - 1 ? string.Empty : ",";
+                    builder.AppendLine("        /// <summary>ini 值 " + option.Value + "。</summary>");
+                    builder.AppendLine("        " + option.Member + separator);
+                    if (separator.Length > 0) builder.AppendLine();
+                }
+                builder.AppendLine("    }");
+                builder.AppendLine();
+            }
+
+            builder.AppendLine("    /// <summary>");
+            builder.AppendLine("    /// " + script.SectionName + " 的設定值。");
+            builder.AppendLine("    /// </summary>");
+            builder.AppendLine("    public class " + script.SettingClassName);
+            builder.AppendLine("    {");
+            for (var i = 0; i < script.Fields.Count; i++)
+            {
+                var field = script.Fields[i];
+                if (i > 0) builder.AppendLine();
+                builder.AppendLine("        /// <summary>" + (string.IsNullOrEmpty(field.Comment) ? field.KeyName : FirstLine(field.Comment)) + "</summary>");
+                builder.AppendLine("        public " + ClrTypeOf(field) + " " + field.PropertyName + " { get; set; }");
+            }
+            builder.AppendLine("    }");
+            builder.AppendLine();
+
+            builder.AppendLine("    /// <summary>");
+            builder.AppendLine("    /// 在 " + script.ControlClassName + " 與 " + script.SettingClassName + " 之間搬值。");
+            builder.AppendLine("    /// </summary>");
+            builder.AppendLine("    public class " + script.PresenterClassName);
+            builder.AppendLine("    {");
+            builder.AppendLine("        private readonly " + script.ControlClassName + " _view;");
+            builder.AppendLine("        private " + script.SettingClassName + " _setting = new " + script.SettingClassName + "();");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 目前持有的設定值。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public " + script.SettingClassName + " Setting");
+            builder.AppendLine("        {");
+            builder.AppendLine("            get => _setting;");
+            builder.AppendLine("            set => _setting = value;");
+            builder.AppendLine("        }");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 綁定到指定的控制項。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public " + script.PresenterClassName + "(" + script.ControlClassName + " view)");
+            builder.AppendLine("        {");
+            builder.AppendLine("            _view = view;");
+            builder.AppendLine("        }");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 把畫面上的值收進 <see cref=\"Setting\"/>。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public void Pull()");
+            builder.AppendLine("        {");
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("            _setting." + field.PropertyName + " = _view.Get" + field.PropertyName + "Value();");
+            }
+            builder.AppendLine("        }");
+            builder.AppendLine();
+            builder.AppendLine("        /// <summary>");
+            builder.AppendLine("        /// 把 <see cref=\"Setting\"/> 的值寫回畫面。");
+            builder.AppendLine("        /// </summary>");
+            builder.AppendLine("        public void Push()");
+            builder.AppendLine("        {");
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("            _view.Update" + field.PropertyName + "Value(_setting." + field.PropertyName + ");");
+            }
+            builder.AppendLine("        }");
+            builder.AppendLine("    }");
+            builder.AppendLine("}");
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// 取欄位對應的 CLR 型別名，用於 POCO 屬性與 Update/Get 方法簽章。
+        /// </summary>
+        private static string ClrTypeOf(ScriptField field)
+        {
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return field.EnumTypeName;
+            if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return "bool";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "int";
+            return "string";
+        }
+
+        /// <summary>
+        /// 取欄位對應的 WinForms 控制項型別名。
+        /// </summary>
+        private static string WinFormsTypeOf(ScriptField field)
+        {
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return "System.Windows.Forms.ComboBox";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return "System.Windows.Forms.CheckBox";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "System.Windows.Forms.NumericUpDown";
+            return "System.Windows.Forms.TextBox";
+        }
+
+        /// <summary>
+        /// 產出「把值寫進控制項」的那一行程式碼。
+        /// </summary>
+        private static string AssignToControl(ScriptField field)
+        {
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return field.ControlName + ".SelectedItem = value";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return field.ControlName + ".Checked = value";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return field.ControlName + ".Value = value";
+            return field.ControlName + ".Text = value";
+        }
+
+        /// <summary>
+        /// 產出「從控制項讀值」的運算式。
+        /// </summary>
+        private static string ReadFromControl(ScriptField field)
+        {
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return "(" + field.EnumTypeName + ")" + field.ControlName + ".SelectedItem";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return field.ControlName + ".Checked";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "(int)" + field.ControlName + ".Value";
+            return field.ControlName + ".Text";
+        }
+
+        /// <summary>
+        /// 取 Enum 欄位目前值在候選清單中的位置。找不到時退回第一項。
+        /// </summary>
+        private static int SelectedIndexOf(ScriptField field)
+        {
+            for (var i = 0; i < field.Options.Count; i++)
+            {
+                if (string.Equals(field.Options[i].Value, field.Content, StringComparison.Ordinal)) return i;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// 取 Int 欄位夾在 Min/Max 之間的目前值。NumericUpDown 的初始值不能超出範圍。
+        /// </summary>
+        private static int ClampedInt(ScriptField field)
+        {
+            var min = field.Min ?? int.MinValue;
+            var max = field.Max ?? int.MaxValue;
+
+            int content;
+            if (!int.TryParse(field.Content, out content)) content = 0;
+            if (content < min) content = min;
+            if (content > max) content = max;
+            return content;
+        }
+
+        /// <summary>
+        /// 產出 decimal 的 Designer 慣用寫法，與 Visual Studio 自己產的形式一致。
+        /// </summary>
+        private static string DecimalLiteral(int value)
+        {
+            var bits = decimal.GetBits(value);
+            return string.Format("new decimal(new int[] {{{0}, {1}, {2}, {3}}})", bits[0], bits[1], bits[2], bits[3]);
+        }
+
+        /// <summary>
+        /// 產出 bool 的字面值。
+        /// </summary>
+        private static string BoolLiteral(string content)
+        {
+            return ParseBool(content) ? "true" : "false";
+        }
+
+        /// <summary>
+        /// 解析布林內容，無法解析時視為 false。
+        /// </summary>
+        private static bool ParseBool(string content)
+        {
+            bool value;
+            ScriptValidator.TryParseBool(content, out value);
+            return value;
+        }
+
+        /// <summary>
+        /// 取多行文字的第一行，供 XML 註解使用。
+        /// </summary>
+        private static string FirstLine(string text)
+        {
+            var lines = (text ?? string.Empty).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+            return lines.Length > 0 ? lines[0] : string.Empty;
+        }
+
+        /// <summary>
+        /// 把字串包成 C# 字面值，逸出反斜線、雙引號與換行。
+        /// </summary>
+        private static string Literal(string text)
+        {
+            if (text == null) return "\"\"";
+
+            var builder = new StringBuilder("\"");
+            foreach (var c in text)
+            {
+                switch (c)
+                {
+                    case '\\': builder.Append("\\\\"); break;
+                    case '"': builder.Append("\\\""); break;
+                    case '\r': builder.Append("\\r"); break;
+                    case '\n': builder.Append("\\n"); break;
+                    case '\t': builder.Append("\\t"); break;
+                    default: builder.Append(c); break;
+                }
+            }
+            builder.Append("\"");
+            return builder.ToString();
+        }
+    }
+}

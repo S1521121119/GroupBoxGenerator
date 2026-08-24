@@ -3,7 +3,8 @@
 > 定案規格見 [requirement.md](requirement.md)。本檔只講「怎麼做」與「怎麼驗」。
 > 新開對話時，請先讀這兩份檔案再動工。
 >
-> 撰寫日期：2026-08-21　狀態：**尚未開始實作**
+> 撰寫日期：2026-08-21　狀態：**實作完成**（建置零錯零警告，自動驗證全數通過）
+> 修訂：2026-08-21 — 加入 Script 中間層（步驟 5–7、9–13）。
 
 ---
 
@@ -13,14 +14,49 @@
 - `MainForm.cs` 的 `#region Framework`（SubPanelMode / Layout / 浮動視窗）是共用版面框架，**不動它**。新程式碼一律放在該 region **之後**。
 - `BtnAnalysis_Click`、`BtnRendering_Click`、`BtnGenerator_Click` 三個 handler 皆為空白，是本次要填的內容。
 - `packages\ini-parser.2.5.2\lib\net20\INIFileParser.dll` 已還原並被 csproj 參考，無需額外安裝。
+- `Newtonsoft.Json` **尚未加入專案**，見步驟 0。
+- `Program.cs` 還寫著 `new Form1()`（專案模板改名時漏改），**專案本來就建置不過**，需一併修成 `new MainForm()`。
+
+---
+
+## 資料流與相依方向
+
+```
+IniAnalyzer ──▶ SectionModel ──┐
+                               ├──▶ ScriptBuilder ──▶ GenerationScript ──┬──▶ GroupBoxRenderer ──▶ Preview
+Config 分頁 (Namespace/BaseName)┘        ▲                                └──▶ CodeGenerator    ──▶ 三個 .cs
+                                        │
+                        NamingHelper / LayoutMetrics
+                        （只有這一步能用）
+```
+
+**硬性規則**：`CodeGenerator.cs` 與 `GroupBoxRenderer.cs` **不得** `using` 或呼叫 `NamingHelper` / `LayoutMetrics`，也不得引用 `SectionModel`。違反就代表 Script 不自足。這條在 code review 時逐檔檢查。
 
 ---
 
 ## 步驟
 
+### 0. `Newtonsoft.Json` 加入專案（前置）
+
+13.0.3 已在全域 NuGet 快取（`%USERPROFILE%\.nuget\packages\newtonsoft.json\13.0.3`）。比照 ini-parser 的作法放進 `packages\`：
+
+```powershell
+$src = "$env:USERPROFILE\.nuget\packages\newtonsoft.json\13.0.3"
+$dst = "C:\Users\jeff.wk.lin\source\repos\GroupBoxGenerator\packages\Newtonsoft.Json.13.0.3"
+New-Item -ItemType Directory -Force "$dst\lib\net45" | Out-Null
+Copy-Item "$src\lib\net45\Newtonsoft.Json.dll" "$dst\lib\net45\"
+```
+
+然後：
+
+- `packages.config` 加 `<package id="Newtonsoft.Json" version="13.0.3" targetFramework="net48" />`
+- csproj 加 `<Reference Include="Newtonsoft.Json"><HintPath>..\packages\Newtonsoft.Json.13.0.3\lib\net45\Newtonsoft.Json.dll</HintPath></Reference>`
+
+驗證：建置後 `bin\Debug\Newtonsoft.Json.dll` 存在。
+
 ### 1. `SectionModel.cs`（新增）
 
-`SectionModel` / `KeyModel` / `ValueKind` enum。純資料，無 UI 相依。
+`SectionModel` / `KeyModel` / `ValueKind` enum。純資料，無 UI 相依。**只服務 Analysis → Config 分頁這一段**，Script 之後不再出現。
 
 - `SectionModel`：`Name`、`Comment`、`IList<KeyModel> Keys`
 - `KeyModel`：`KeyName`、`Kind`、`RawValue`、`Content`、`IList<string> Options`、`Min`、`Max`、`Comment`
@@ -28,83 +64,187 @@
 
 ### 2. `IniAnalyzer.cs`（新增）
 
-`StringIniParser` 解析 → `SectionModel`。
+`IniDataParser` 解析 → `SectionModel`。
 
 - `Parse(string iniText, out IList<string> warnings)`
 - `{a|b|c}` regex：容忍大括號內外空白與其他文字，抽出候選並從 Comment 移除該片段
-- 型別推斷（Enum → Bool → Int → Text）
+- 型別推斷（Enum → Bool → Int → Text；Bool 只認 true/false/yes/no，`0`/`1` 留給 Int）
 - 註解清理：去 `;` 前綴、trim、多行以 `\r\n` 併接
 
 ### 3. `NamingHelper.cs`（新增）
 
-Rendering 與 Generator 共用，避免兩邊命名漂移。
+**只有 `ScriptBuilder` 可以用。**
 
 - `ToPascalCase(string)` — `lastMacAddress` → `LastMacAddress`
 - `ToDisplayText(string)` — `lastMacAddress` → `Last Mac Address`
 - `ToControlName(string prefix, string key)` — `("txt", "lastMacAddress")` → `txtLastMacAddress`
 - `ToSafeIdentifier(string)` — 清掉非法識別字字元
+- `IsValidIdentifier(string)` — 給 `ScriptValidator` 用的合法性檢查（這一支是唯一例外，validator 可呼叫）
 - `PrefixOf(ValueKind)` — `Text`→`txt`、`Int`→`nud`、`Bool`→`chk`、`Enum`→`cmb`
 
 ### 4. `LayoutMetrics.cs`（新增）
 
-規格第 4 節那組排版常數與尺寸公式。
+規格第 5 節那組排版常數與尺寸公式。**只有 `ScriptBuilder` 可以用**，算完的結果寫進 Script。
 
 ```csharp
-public const int Pad = 12;
-public const int RowHeight = 26;
+public const int Pad = 10;          // 外框線到內容：左、右、下
+public const int LabelGap = 10;
 public const int CtrlWidth = 160;
-public const int LabelGap = 8;
-public const int TitleHeight = 22;
+public const int LabelHeight = 26;
+public const int RowMargin = 6;     // Margin(3,3,3,3) 的上緣加下緣
+public const int TopMargin = 3;     // 第一列的上緣
+public const int LabelSlack = 8;
 
 public static int MeasureLabelWidth(IEnumerable<string> labels, Font font);
-public static Size MeasureGroupBox(int labelWidth, int keyCount);
-public static Point LabelLocation(int rowIndex, int labelWidth);
-public static Point CtrlLocation(int rowIndex, int labelWidth);
+public static int MeasureContentTop(Font font);              // GroupBox 標題帶高度，跟著字型走
+public static int NaturalHeight(ValueKind kind, Font font);  // 控制項自然高度，不可寫死
+public static int CtrlLeft(int labelWidth);
+public static int LabelTop(int ctrlTop, int ctrlHeight);     // 與控制項共用中線
+public static Size MeasureGroupBox(int labelWidth, int lastCtrlBottom);
 ```
 
-> **為什麼要抽這層**：規格刻意讓 Rendering 與 Generator 互不依賴，因此兩邊各自算座標會有漂移風險 —— 預覽看到的版面跟產出的程式碼可能不一致。抽成共用常數可在不建立依賴的前提下保證一致；`NamingHelper` 同理。
+`MeasureContentTop` 與 `NaturalHeight` 都是**建一個暫時控制項去量**，因為兩者都隨字型改變。
+尤其 TextBox / ComboBox / NumericUpDown 會忽略外部指定的 `Height`，寫死數字只會讓腳本與畫面對不上。
 
-### 5. `GroupBoxRenderer.cs`（新增）
+### 5. `GenerationScript.cs`（新增）
 
-`SectionModel` → `GroupBox` 控制項樹，給 Rendering 用。
+Script 的 POCO，對應規格 4.2 的 JSON。純資料，無 UI 相依、無邏輯。
 
-- `Build(SectionModel model, ToolTip toolTip)` → `GroupBox`
-- 依 `ValueKind` 建 TextBox / NumericUpDown / CheckBox / ComboBox
-- NumericUpDown 套用 `KeyModel.Min` / `Max`
-- ComboBox `DropDownStyle = DropDownList`，`Items` 來自 `Options`，選中 `Content`
-- CheckBox `Text = ""`
-- Label 右對齊、掛 tooltip（兩行格式，無註解時只留第一行）
+```csharp
+public class GenerationScript
+{
+    public int SchemaVersion { get; set; }          // 固定 1
+    public string Namespace { get; set; }
+    public string BaseName { get; set; }
+    public string SectionName { get; set; }
+    public string SectionComment { get; set; }
+    public string ControlClassName { get; set; }
+    public string PresenterClassName { get; set; }
+    public string SettingClassName { get; set; }
+    public ScriptLayout Layout { get; set; }
+    public List<ScriptField> Fields { get; set; }
+}
 
-### 6. `CodeGenerator.cs`（新增）
+public class ScriptLayout
+{
+    // 實作一律寫成 property
+    public int Pad, LabelGap, CtrlWidth, LabelHeight, RowMargin, TopMargin;
+    public int ContentTop;      // GroupBox 標題帶佔掉的高度
+    public int LabelWidth;
+    public string GroupBoxName { get; set; }
+    public string GroupBoxText { get; set; }
+    public int GroupBoxWidth { get; set; }
+    public int GroupBoxHeight { get; set; }
+}
 
-`SectionModel` + Namespace + BaseName → 三個檔的字串內容（`StringBuilder`）。
+public class ScriptField
+{
+    public string KeyName { get; set; }
+    public string Kind { get; set; }                // "Text"/"Int"/"Bool"/"Enum"，存字串保持可讀
+    public string PropertyName { get; set; }
+    public string LabelName { get; set; }
+    public string LabelText { get; set; }
+    public string ControlName { get; set; }
+    public string Comment { get; set; }
+    public string Content { get; set; }
+    public int? Min { get; set; }
+    public int? Max { get; set; }
+    public string EnumTypeName { get; set; }
+    public List<ScriptEnumOption> Options { get; set; }
+    public ScriptBounds LabelBounds { get; set; }
+    public ScriptBounds ControlBounds { get; set; }
+}
 
-- `GenerateControl(...)` → `{Base}SettingControl.cs`
-- `GenerateDesigner(...)` → `{Base}SettingControl.Designer.cs`
-- `GeneratePresenter(...)` → `{Base}Presenter.cs`（enum + POCO + Presenter 三個類別同檔）
-- Designer 的座標一律呼叫 `LayoutMetrics`
-- Update/Get 方法照規格的 `Action` + 局部變數固定結構逐 Key 展開
+public class ScriptEnumOption { public string Value { get; set; } public string Member { get; set; } }
+public class ScriptBounds { public int X, Y, Width, Height; }   // 實作寫成 property
+```
 
-### 7. `MainForm.Designer.cs`（修改）
+`Kind` 存字串而非 enum：手改的人不必查 enum 的數字，且 `ValueKind` 是 `SectionModel` 那邊的型別，Script 不該相依它。Generator 內部用 `switch (field.Kind)` 比對字串（忽略大小寫）。
 
-重排 `tpConfig`：
+### 6. `ScriptSerializer.cs`（新增）
 
-- 新增 `lblSection`、`lblNamespace`/`txtNamespace`、`lblBaseName`/`txtBaseName`、`lblComment`
+薄包裝，把 Newtonsoft 的設定集中一處。
+
+- `ToJson(GenerationScript)` → `Formatting.Indented`、`NullValueHandling.Include`（規格要求 null 也要寫出來）
+- `FromJson(string, out string error)` → 解析失敗回 `null` 並給訊息，**不讓 `JsonReaderException` 逸出**
+- 讀寫檔一律 UTF-8（`new UTF8Encoding(false)`，不寫 BOM）
+
+### 7. `ScriptBuilder.cs`（新增）
+
+`SectionModel`（實為 dgv 當下內容）+ Namespace + BaseName → `GenerationScript`。
+
+- `Build(SectionModel model, string ns, string baseName, Font labelFont)` → `GenerationScript`
+- 這裡是**唯一**呼叫 `NamingHelper` / `LayoutMetrics` 的地方
+- 逐 Field 推導：`PropertyName` / `LabelName` / `LabelText` / `ControlName` / `EnumTypeName` / `Options[].Member`
+- 先算 `LabelWidth` 與 `ContentTop`，再**逐列往下堆**填 `ControlBounds`（高度取自然值）與 `LabelBounds`（對齊控制項中線），最後由末列底端反推 GroupBox 尺寸
+- 非 Enum 的 `Options` / `EnumTypeName` 設 `null`；非 Int 的 `Min` / `Max` 設 `null`
+
+### 8. `ScriptValidator.cs`（新增）
+
+規格 4.4 那張清單。
+
+- `Validate(GenerationScript script, out IList<string> errors)` → `bool`
+- 識別字合法性用 `NamingHelper.IsValidIdentifier`
+- 重名檢查用 `HashSet<string>`（`StringComparer.Ordinal`）
+- 訊息帶得出是哪個 Field，例：`ERROR field 'type': Content 'foo' not in Options`
+
+### 9. `GroupBoxRenderer.cs`（新增）
+
+`GenerationScript` → `GroupBox` 控制項樹，給 Preview 用。**不碰 `SectionModel` / `LayoutMetrics` / `NamingHelper`。**
+
+- `Build(GenerationScript script, ToolTip toolTip)` → `GroupBox`
+- GroupBox 的 `Name` / `Text` / `Size` 取自 `script.Layout`，並設 `Location = (0,0)`、`Padding = 0`（與產出的 UserControl 一致）
+- 依 `Field.Kind` 建 TextBox / NumericUpDown / CheckBox / ComboBox，`Name` = `ControlName`
+- 每個控制項與 Label 的 `Bounds` 直接吃 `*Bounds`
+- NumericUpDown 套用 `Min` / `Max`（`null` 時用 `int.MinValue` / `int.MaxValue`）
+- ComboBox `DropDownStyle = DropDownList`，`Items` 來自 `Options[].Value`，選中 `Content`
+- CheckBox `Text = ""`、`AutoSize = false`（否則會忽略腳本給的高度），`Checked` 由 `Content` 轉 bool
+- Label 右對齊、`Text = LabelText`、掛 tooltip（兩行格式，`Comment` 空時只留第一行）
+
+### 10. `CodeGenerator.cs`（新增）
+
+`GenerationScript` → 三個檔的字串內容（`StringBuilder`）。**不碰 `SectionModel` / `LayoutMetrics` / `NamingHelper`。**
+
+- `GenerateControl(GenerationScript)` → `{ControlClassName}.cs`
+- `GenerateDesigner(GenerationScript)` → `{ControlClassName}.Designer.cs`
+- `GeneratePresenter(GenerationScript)` → `{PresenterClassName}.cs`（enum + POCO + Presenter 三個類別同檔）
+- Designer 的座標直接輸出 `*Bounds` 的數字，不呼叫任何公式
+- GroupBox 輸出 `Location = (0,0)` 與 `Padding = 0`；`UserControl.Size` 直接等於 `GroupBoxWidth` × `GroupBoxHeight`
+- **不要**輸出 `Label.AutoSize = false`：`Label.AutoSize` 預設就是 `false`，寫出來只會在第一次用 Designer 存檔時被洗掉
+- Update/Get 方法照規格的 `Action` + 局部變數固定結構逐 Field 展開，方法名 `Update{PropertyName}Value` / `Get{PropertyName}Value`
+- Enum 成員輸出 `Options[].Member`；`Content` 找對應的 `Value` 換成 `Member` 當初始值
+
+### 11. `MainForm.Designer.cs`（修改）
+
+- 重排 `tpConfig`：新增 `lblSection`、`lblNamespace`/`txtNamespace`、`lblBaseName`/`txtBaseName`、`lblComment`
 - `dgvValueProperty` 設兩欄 `colProperty`（唯讀）/ `colValue`
 - 新增 `ttKeyInfo`（`ToolTip` 元件，給 Preview 用）
+- **新增 `tpScript` 分頁**（排在 `tpPreview` 之後）：`btnLoadScript`、`btnSaveScript`、`txtScript`（`Multiline`、`ReadOnly`、`ScrollBars = Both`、`WordWrap = false`、等寬字型如 `Consolas 9F`、`Dock = Fill`）
 
-### 8. `MainForm.cs`（修改）
+### 12. `MainForm.cs`（修改）
+
+欄位：
+
+```csharp
+private SectionModel _model;            // Analysis 產出，餵 Config 分頁
+private GenerationScript _script;       // 當下 Script，Generator 的唯一輸入
+```
 
 - `Log(string line)` — 依規格格式寫 `rtxLogBox`
-- `BtnAnalysis_Click` — 呼叫 `IniAnalyzer`，填 Config 分頁，`txtNamespace` 預設 `CustomSetting`、`txtBaseName` 預設 `PascalCase(Section)`
+- `BtnAnalysis_Click` — 呼叫 `IniAnalyzer`，填 Config 分頁，`txtNamespace` 預設 `CustomSetting`、`txtBaseName` 預設 `PascalCase(Section)`。**不動 `_script`**
 - `lstKeyList.SelectedIndexChanged` — 刷新 `dgvValueProperty` 七列，依 Type 置灰不適用的列
 - `dgvValueProperty.CellValidating` / `CellEndEdit` — 即時驗證、標紅、設 `ErrorText`、Log
-- `BtnRendering_Click` — 驗證 → `tpPreview.Controls.Clear()` → `GroupBoxRenderer.Build` → 切分頁
-- `BtnGenerator_Click` — 驗證 → `FolderBrowserDialog` → 同名檔確認 → `CodeGenerator` 寫三檔 → Log
+- `BtnRendering_Click` — dgv 驗證 → `ScriptBuilder.Build` → `_script` → `txtScript` ← `ScriptSerializer.ToJson` → `tpPreview.Controls.Clear()` → `GroupBoxRenderer.Build(_script, ttKeyInfo)` → 切到 `tpPreview` → Log
+- `BtnGenerator_Click` — `_script == null` 則擋下 → `ScriptValidator.Validate` → `FolderBrowserDialog` → 同名檔確認 → `CodeGenerator` 寫三檔 → Log
+- `BtnLoadScript_Click` — `OpenFileDialog`（filter `Generation script (*.gbscript.json)|*.gbscript.json|JSON (*.json)|*.json`）→ `ScriptSerializer.FromJson` → `ScriptValidator.Validate` → 通過才寫入 `_script`、`txtScript`，並重畫 Preview → Log。失敗保留原 `_script`
+- `BtnSaveScript_Click` — `_script == null` 則按鈕置灰；`SaveFileDialog` 預設檔名 `{BaseName}.gbscript.json` → 寫檔 → Log
+- `_script` 變動時同步 `btnSaveScript.Enabled`
 
-### 9. `GroupBoxGenerator.csproj`（修改）
+### 13. `GroupBoxGenerator.csproj`（修改）
 
-為每個新增 .cs 加 `<Compile Include>`，並補 `<None Include="docs\implementation-plan.md" />`。
+- 為每個新增 .cs 加 `<Compile Include>`（共 10 個：SectionModel、IniAnalyzer、NamingHelper、LayoutMetrics、GenerationScript、ScriptSerializer、ScriptBuilder、ScriptValidator、GroupBoxRenderer、CodeGenerator）
+- 加 `Newtonsoft.Json` 的 `<Reference>`（見步驟 0）
+- 補 `<None Include="docs\implementation-plan.md" />`
 
 ---
 
@@ -117,6 +257,18 @@ public static Point CtrlLocation(int rowIndex, int labelWidth);
 ```
 
 須零錯誤零警告。
+
+### 相依方向靜態檢查
+
+```powershell
+Select-String -Path CodeGenerator.cs,GroupBoxRenderer.cs -Pattern 'NamingHelper|LayoutMetrics|SectionModel|KeyModel|ValueKind' |
+    Where-Object { $_.Line.Trim() -notmatch '^///?' }
+```
+
+須**零命中**。有命中就是 Script 不自足，回頭修。
+
+> 過濾註解行是必要的：這兩個檔的類別註解本身就寫著「不得呼叫 NamingHelper / LayoutMetrics」，
+> 不濾掉的話每次都會被自己的禁令字樣騙到。
 
 ### 手動端對端
 
@@ -143,15 +295,33 @@ timeout=3000
 |---|---|---|
 | 1 | 按 Analysis | `txtSectionName` = `General`；Log 出現 `WARN ignored section: Network`；`lstKeyList` 5 筆 |
 | 2 | 點 `type` | `Type=Enum`、`Options=mock,real,sim`、`Content=mock`、`Comment=連線型態 預設 mock`；Min/Max 置灰 |
-| 3 | 點 `hostCallLogLevel` | `Type=Int`、Min/Max 可編輯、Options 置灰 |
+| 3 | 點 `hostCallLogLevel` | `Type=Int`（值 `0` 不算 Bool）、Min/Max 可編輯、Options 置灰 |
 | 4 | 點 `enableTrace` | `Type=Bool` |
-| 5 | 清空 `type` 的 Options 並離開 cell | 該格轉紅 + ErrorText；按 Rendering 被擋下並 Log ERROR |
+| 5 | 清空 `type` 的 Options 並離開 cell | 該格轉紅 + ErrorText；按 Rendering 被擋下並 Log ERROR，`txtScript` 不變 |
 | 6 | 還原 Options 後按 Rendering | 切到 Preview 看到 GroupBox；`type` 可下拉、`enableTrace` 是無文字 CheckBox、`hostCallLogLevel` 是 NumericUpDown |
-| 7 | hover `Type` 標籤 | 顯示兩行 tooltip（Key Name + Comment） |
-| 8 | hover `Recent Version` 標籤 | 只顯示一行（該 key 無註解） |
-| 9 | 再按一次 Rendering | 不會疊圖 |
-| 10 | 按 Generator | 選目錄後產出三檔 |
-| 11 | 再按一次 Generator 選同目錄 | 跳覆寫確認 MessageBox |
+| 7 | 切到 Script 分頁 | `txtScript` 有完整 JSON、5 個 Field、每個都有 `*Bounds`；`type` 的 `Options` 是 `Value`/`Member` 成對；非 Enum 的 `Options` 是 `null` |
+| 8 | hover `Type` 標籤 | 顯示兩行 tooltip（Key Name + Comment） |
+| 9 | hover `Recent Version` 標籤 | 只顯示一行（該 key 無註解） |
+| 10 | 再按一次 Rendering | Preview 不疊圖；`txtScript` 內容一致 |
+| 11 | 按 Generator | 選目錄後產出三檔 |
+| 12 | 再按一次 Generator 選同目錄 | 跳覆寫確認 MessageBox |
+
+### Script 中間層專項
+
+| # | 動作 | 預期 |
+|---|---|---|
+| S1 | 按 Save Script | 產出 `General.gbscript.json`，用編輯器打開可讀 |
+| S2 | 關掉程式重開，直接按 Load Script 選 S1 的檔 | 載入成功、`txtScript` 有內容、Preview 畫得出來；**完全沒按過 Analysis** |
+| S3 | 承 S2 直接按 Generator | 正常產出三檔，內容與 S1 那次相同 |
+| S4 | 外部把 `LabelText` 從 `Type` 改成 `Connection Mode`，Load | Preview 的標籤變了；產出的 Designer 也是新文字 |
+| S5 | 外部把 `ControlName` 從 `cmbType` 改成 `cmbConnMode`，Load 後 Generator | 產出的 Designer 與 Update/Get 方法都用新名字，可編譯 |
+| S6 | 外部把 `Layout.CtrlWidth` 與所有 `ControlBounds.Width` 改成 240，Load | Preview 變寬；產出的 Designer 也變寬 |
+| S7 | 外部把 `Options[0].Member` 從 `Mock` 改成 `MockMode`，Load 後 Generator | enum 成員是 `MockMode`，Preview 下拉仍顯示 `mock` |
+| S8 | 外部把 `ControlName` 兩個 Field 改成相同，Load | 擋下、Log ERROR 指出重名、保留原本的 Script |
+| S9 | 外部把 `PropertyName` 改成 `1abc`，Load | 擋下、Log ERROR 指出非法識別字 |
+| S10 | 外部把 `SchemaVersion` 改成 `2`，Load | 擋下、Log ERROR |
+| S11 | 外部把 JSON 弄壞（少一個 `}`），Load | 擋下、Log ERROR 帶解析訊息、**不當掉** |
+| S12 | Load 一份與 Config 分頁不同的 Script 後按 Generator | 照 Script 產碼，**不出現任何不一致警告** |
 
 ### 產出物回檢
 
@@ -159,6 +329,7 @@ timeout=3000
 
 - 可編譯，零警告
 - Visual Studio Designer 能開啟 `GeneralSettingControl` 並正常顯示版面
+- Designer 顯示的版面與 Preview 分頁看到的一致
 - `ctrl.Presenter.Pull()` 後 `ctrl.Presenter.Setting` 取得的值正確
 - 從背景執行緒呼叫 `ctrl.UpdateTypeValue(...)` 不會拋 `InvalidOperationException`
 
@@ -166,10 +337,27 @@ timeout=3000
 
 ## 待辦追蹤
 
-- [ ] 步驟 1–6：新增六個 .cs
-- [ ] 步驟 7：`MainForm.Designer.cs` 重排 tpConfig
-- [ ] 步驟 8：`MainForm.cs` 三個 handler
-- [ ] 步驟 9：csproj
-- [ ] 驗證：建置
-- [ ] 驗證：手動端對端 11 項
-- [ ] 驗證：產出物回檢
+- [x] 步驟 0：`Newtonsoft.Json` 進 `packages\` + csproj + packages.config
+- [x] 步驟 1–4：SectionModel / IniAnalyzer / NamingHelper / LayoutMetrics
+- [x] 步驟 5–8：GenerationScript / ScriptSerializer / ScriptBuilder / ScriptValidator
+- [x] 步驟 9–10：GroupBoxRenderer / CodeGenerator（吃 Script）
+- [x] 步驟 11：`MainForm.Designer.cs` 重排 tpConfig + 新增 tpScript
+- [x] 步驟 12：`MainForm.cs` 五個 handler
+- [x] 步驟 13：csproj
+- [x] 驗證：建置（零錯誤零警告）
+- [x] 驗證：相依方向靜態檢查（零命中）
+- [x] 驗證：管線端對端（Analysis → Script → Preview → 三檔，33 項自動檢查全過）
+- [x] 驗證：產出物回檢（產出碼以 `/warnaserror` 編譯過，Pull/Push 與跨執行緒 Update/Get 共 18 項全過）
+- [ ] 驗證：手動端對端 12 項（需人工點按；自動測試已覆蓋第 1–10 項的等價檢查，**第 11、12 項的 FolderBrowserDialog／覆寫確認未測**）
+- [ ] 驗證：Script 專項 S1–S12（自動測試已覆蓋 S2、S3、S8、S9 的等價檢查，**S1、S4–S7、S10–S12 的檔案對話框路徑未測**）
+- [ ] 驗證：Visual Studio Designer 能開啟產出的 `GeneralSettingControl` 並正常顯示版面（需開 IDE）
+
+### 未以自動化覆蓋的部分
+
+以下三處都牽涉互動式對話框或 IDE，只能人工驗：
+
+1. **Generator 的 `FolderBrowserDialog` 與覆寫確認**（手動第 11、12 項）
+2. **Load / Save Script 的檔案對話框**（S1、S4–S7、S10–S12）
+   —— 其中 Script 被拒絕的邏輯已由自動測試驗過（S8/S9 的等價檢查），未驗的只有「經由對話框選檔」這一段。
+3. **Visual Studio Designer 開啟產出的 UserControl**
+   —— 產出碼已確認可用 `csc /warnaserror` 編譯、且執行期版面與 Preview 一致（GroupBox 314x176、10 個子控制項），但 Designer 能否正常解析 `InitializeComponent` 只能開 IDE 確認。

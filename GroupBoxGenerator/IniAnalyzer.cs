@@ -1,0 +1,200 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using IniParser.Model;
+using IniParser.Parser;
+
+namespace GroupBoxGenerator
+{
+    /// <summary>
+    /// 把 ini 文字解析成 <see cref="SectionModel"/>。只取第一個 Section，其餘以警告回報。
+    /// </summary>
+    public static class IniAnalyzer
+    {
+        /// <summary>
+        /// 抓 Key 註解裡的 <c>{a|b|c}</c> 候選片段。容忍大括號內外的空白與其他文字。
+        /// </summary>
+        private static readonly Regex EnumPattern = new Regex(@"\{([^{}]*\|[^{}]*)\}", RegexOptions.Compiled);
+
+        /// <summary>
+        /// 被視為布林的字面值。
+        /// <para>
+        /// 刻意不含 <c>0</c> / <c>1</c>：推斷順序是 Bool 先於 Int，若把 0/1 算進來，
+        /// 像 <c>hostCallLogLevel=0</c> 這種等級值就永遠推不出 Int，Min/Max 也就沒有用武之地。
+        /// 真的要 Bool 的話在 dgv 手動改 Type 即可。
+        /// </para>
+        /// </summary>
+        private static readonly string[] BoolLiterals = { "true", "false", "yes", "no" };
+
+        /// <summary>
+        /// 解析 ini 文字。解析錯誤與被忽略的 Section 都寫進 <paramref name="warnings"/>，不擲例外。
+        /// </summary>
+        /// <param name="iniText">ini 原始文字。</param>
+        /// <param name="warnings">回傳過程中產生的警告訊息，呼叫端負責寫 Log。</param>
+        /// <returns>第一個 Section 的分析結果；沒有任何 Section 時回傳 <c>null</c>。</returns>
+        public static SectionModel Parse(string iniText, out IList<string> warnings)
+        {
+            warnings = new List<string>();
+
+            var parser = new IniDataParser();
+            parser.Configuration.ThrowExceptionsOnError = false;
+            parser.Configuration.SkipInvalidLines = true;
+
+            IniData data;
+            try
+            {
+                data = parser.Parse(iniText ?? string.Empty);
+            }
+            catch (Exception ex)
+            {
+                warnings.Add("ERROR ini parse failed: " + ex.Message);
+                return null;
+            }
+
+            if (parser.HasError)
+            {
+                foreach (var error in parser.Errors)
+                {
+                    warnings.Add("WARN ini parse: " + error.Message);
+                }
+            }
+
+            if (data == null || data.Sections.Count == 0)
+            {
+                warnings.Add("ERROR no section found");
+                return null;
+            }
+
+            var sections = data.Sections.ToList();
+            for (var i = 1; i < sections.Count; i++)
+            {
+                warnings.Add("WARN ignored section: " + sections[i].SectionName);
+            }
+
+            return BuildSection(sections[0], warnings);
+        }
+
+        /// <summary>
+        /// 把單一 <see cref="SectionData"/> 轉成 <see cref="SectionModel"/>。
+        /// </summary>
+        private static SectionModel BuildSection(SectionData section, IList<string> warnings)
+        {
+            var model = new SectionModel
+            {
+                Name = section.SectionName,
+                Comment = CleanComments(section.Comments)
+            };
+
+            foreach (var key in section.Keys)
+            {
+                model.Keys.Add(BuildKey(key));
+            }
+
+            warnings.Add(string.Format("Section: {0} ({1} keys)", model.Name, model.Keys.Count));
+            return model;
+        }
+
+        /// <summary>
+        /// 把單一 <see cref="KeyData"/> 轉成 <see cref="KeyModel"/>，含型別推斷與註解清理。
+        /// </summary>
+        private static KeyModel BuildKey(KeyData key)
+        {
+            var model = new KeyModel
+            {
+                KeyName = key.KeyName,
+                RawValue = key.Value ?? string.Empty
+            };
+            model.Content = model.RawValue;
+
+            var comment = CleanComments(key.Comments);
+            var options = ExtractOptions(ref comment);
+            model.Comment = comment;
+
+            if (options.Count > 0)
+            {
+                model.Kind = ValueKind.Enum;
+                model.Options = options;
+            }
+            else if (IsBool(model.RawValue))
+            {
+                model.Kind = ValueKind.Bool;
+            }
+            else if (int.TryParse(model.RawValue, out _))
+            {
+                model.Kind = ValueKind.Int;
+            }
+            else
+            {
+                model.Kind = ValueKind.Text;
+            }
+
+            return model;
+        }
+
+        /// <summary>
+        /// 從註解中抽出 <c>{a|b|c}</c> 候選值，並就地把該片段從註解移除。
+        /// </summary>
+        /// <param name="comment">註解內容，會被改寫成移除候選片段後的版本。</param>
+        /// <returns>候選值清單；沒有候選片段時回傳空清單。</returns>
+        private static IList<string> ExtractOptions(ref string comment)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(comment)) return result;
+
+            var match = EnumPattern.Match(comment);
+            if (!match.Success) return result;
+
+            foreach (var raw in match.Groups[1].Value.Split('|'))
+            {
+                var candidate = raw.Trim();
+                if (candidate.Length > 0 && !result.Contains(candidate))
+                {
+                    result.Add(candidate);
+                }
+            }
+
+            comment = CollapseSpaces(comment.Remove(match.Index, match.Length));
+            return result;
+        }
+
+        /// <summary>
+        /// 判斷字串是否為可辨識的布林字面值。
+        /// </summary>
+        private static bool IsBool(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            var text = value.Trim();
+            return BoolLiterals.Any(x => string.Equals(x, text, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// 清理註解：去掉 <c>;</c> 前綴與前後空白，多行以 CRLF 併接。
+        /// </summary>
+        private static string CleanComments(IEnumerable<string> comments)
+        {
+            if (comments == null) return string.Empty;
+
+            var builder = new StringBuilder();
+            foreach (var line in comments)
+            {
+                if (line == null) continue;
+                var text = line.TrimStart().TrimStart(';').Trim();
+                if (text.Length == 0) continue;
+
+                if (builder.Length > 0) builder.Append("\r\n");
+                builder.Append(text);
+            }
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// 把連續空白壓成單一空白，並去掉前後空白。移除候選片段後會留下多餘空格，需要這道。
+        /// </summary>
+        private static string CollapseSpaces(string text)
+        {
+            return Regex.Replace(text ?? string.Empty, @"[ \t]{2,}", " ").Trim();
+        }
+    }
+}

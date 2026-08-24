@@ -1,0 +1,150 @@
+﻿using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+
+namespace GroupBoxGenerator
+{
+    /// <summary>
+    /// 把 <see cref="SectionModel"/>（即 Config 分頁當下內容）加上 Namespace / BaseName，
+    /// 推導成自足的 <see cref="GenerationScript"/>。
+    /// <para>
+    /// 這裡是<b>唯一</b>呼叫 <see cref="NamingHelper"/> 與 <see cref="LayoutMetrics"/> 的地方。
+    /// 推導完的識別字與座標會寫死進腳本，之後就是字面值。
+    /// </para>
+    /// </summary>
+    public static class ScriptBuilder
+    {
+        /// <summary>
+        /// 建立腳本。
+        /// </summary>
+        /// <param name="model">來源資料，取自 Config 分頁當下內容。</param>
+        /// <param name="ns">產出程式碼的 namespace。</param>
+        /// <param name="baseName">命名基底，由它推導三個類別名與各 enum 型別名。</param>
+        /// <param name="labelFont">量測 Label 寬度用的字型。</param>
+        /// <returns>可直接餵給 Preview 與 Generator 的腳本。</returns>
+        public static GenerationScript Build(SectionModel model, string ns, string baseName, Font labelFont)
+        {
+            var script = new GenerationScript
+            {
+                SchemaVersion = GenerationScript.CurrentSchemaVersion,
+                Namespace = ns,
+                BaseName = baseName,
+                SectionName = model.Name,
+                SectionComment = model.Comment,
+                ControlClassName = baseName + "SettingControl",
+                PresenterClassName = baseName + "Presenter",
+                SettingClassName = baseName + "Setting"
+            };
+
+            foreach (var key in model.Keys)
+            {
+                script.Fields.Add(BuildField(key, baseName));
+            }
+
+            ApplyLayout(script, labelFont);
+            return script;
+        }
+
+        /// <summary>
+        /// 推導單一欄位的識別字與內容。座標留給 <see cref="ApplyLayout"/> 填。
+        /// </summary>
+        private static ScriptField BuildField(KeyModel key, string baseName)
+        {
+            var identifier = NamingHelper.ToSafeIdentifier(key.KeyName);
+
+            var field = new ScriptField
+            {
+                KeyName = key.KeyName,
+                Kind = key.Kind.ToString(),
+                PropertyName = identifier,
+                LabelName = "lbl" + identifier,
+                LabelText = NamingHelper.ToDisplayText(key.KeyName),
+                ControlName = NamingHelper.PrefixOf(key.Kind) + identifier,
+                Comment = key.Comment ?? string.Empty,
+                Content = key.Content ?? string.Empty
+            };
+
+            if (key.Kind == ValueKind.Int)
+            {
+                field.Min = key.Min;
+                field.Max = key.Max;
+            }
+
+            if (key.Kind == ValueKind.Enum)
+            {
+                field.EnumTypeName = baseName + identifier;
+                field.Options = key.Options
+                    .Select(x => new ScriptEnumOption { Value = x, Member = NamingHelper.ToSafeIdentifier(x) })
+                    .ToList();
+            }
+
+            return field;
+        }
+
+        /// <summary>
+        /// 算出 Label 寬、GroupBox 尺寸與每一列的座標，全部寫進腳本。
+        /// </summary>
+        private static void ApplyLayout(GenerationScript script, Font labelFont)
+        {
+            var labelWidth = LayoutMetrics.MeasureLabelWidth(script.Fields.Select(x => x.LabelText), labelFont);
+            var contentTop = LayoutMetrics.MeasureContentTop(labelFont);
+            var ctrlLeft = LayoutMetrics.CtrlLeft(labelWidth);
+
+            // 逐列往下堆：下一列的頂端由「上一列控制項的自然高度」決定，因此列距不是定值。
+            var ctrlTop = contentTop + LayoutMetrics.TopMargin;
+            var lastCtrlBottom = ctrlTop;
+
+            foreach (var field in script.Fields)
+            {
+                var ctrlHeight = LayoutMetrics.NaturalHeight(ParseKind(field.Kind), labelFont);
+
+                field.ControlBounds = new ScriptBounds
+                {
+                    X = ctrlLeft,
+                    Y = ctrlTop,
+                    Width = LayoutMetrics.CtrlWidth,
+                    Height = ctrlHeight
+                };
+
+                field.LabelBounds = new ScriptBounds
+                {
+                    X = LayoutMetrics.Pad,
+                    Y = LayoutMetrics.LabelTop(ctrlTop, ctrlHeight),
+                    Width = labelWidth,
+                    Height = LayoutMetrics.LabelHeight
+                };
+
+                lastCtrlBottom = ctrlTop + ctrlHeight;
+                ctrlTop = lastCtrlBottom + LayoutMetrics.RowMargin;
+            }
+
+            var groupBoxSize = LayoutMetrics.MeasureGroupBox(labelWidth, lastCtrlBottom);
+
+            script.Layout = new ScriptLayout
+            {
+                Pad = LayoutMetrics.Pad,
+                LabelGap = LayoutMetrics.LabelGap,
+                CtrlWidth = LayoutMetrics.CtrlWidth,
+                LabelHeight = LayoutMetrics.LabelHeight,
+                RowMargin = LayoutMetrics.RowMargin,
+                TopMargin = LayoutMetrics.TopMargin,
+                ContentTop = contentTop,
+                LabelWidth = labelWidth,
+                GroupBoxName = NamingHelper.ToControlName("gbx", script.SectionName),
+                GroupBoxText = script.SectionName,
+                GroupBoxWidth = groupBoxSize.Width,
+                GroupBoxHeight = groupBoxSize.Height
+            };
+        }
+
+        /// <summary>
+        /// 把腳本裡的型別字串轉回 <see cref="ValueKind"/>，供量測自然高度使用。
+        /// 無法辨識時退回 <see cref="ValueKind.Text"/>。
+        /// </summary>
+        private static ValueKind ParseKind(string kind)
+        {
+            ValueKind result;
+            return System.Enum.TryParse(kind, true, out result) ? result : ValueKind.Text;
+        }
+    }
+}

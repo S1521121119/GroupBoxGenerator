@@ -1,0 +1,284 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace GroupBoxGenerator
+{
+    /// <summary>
+    /// 驗證 <see cref="GenerationScript"/>。載入腳本時與產碼前各跑一次。
+    /// <para>
+    /// 這組驗證假設腳本可能是人手改過的，因此比 dgv 那組更嚴：
+    /// 多了識別字合法性與重名檢查。
+    /// </para>
+    /// </summary>
+    public static class ScriptValidator
+    {
+        /// <summary>
+        /// 驗證腳本。
+        /// </summary>
+        /// <param name="script">待驗證的腳本，可為 <c>null</c>。</param>
+        /// <param name="errors">回傳所有不通過的項目，呼叫端負責寫 Log。</param>
+        /// <returns>全數通過時為 <c>true</c>。</returns>
+        public static bool Validate(GenerationScript script, out IList<string> errors)
+        {
+            errors = new List<string>();
+
+            if (script == null)
+            {
+                errors.Add("script is null");
+                return false;
+            }
+
+            ValidateHeader(script, errors);
+            ValidateFields(script, errors);
+
+            return errors.Count == 0;
+        }
+
+        /// <summary>
+        /// 驗證版本號、namespace 與三個類別名。
+        /// </summary>
+        private static void ValidateHeader(GenerationScript script, IList<string> errors)
+        {
+            if (script.SchemaVersion != GenerationScript.CurrentSchemaVersion)
+            {
+                errors.Add(string.Format("SchemaVersion {0} not supported (expected {1})",
+                    script.SchemaVersion, GenerationScript.CurrentSchemaVersion));
+            }
+
+            RequireNamespace(script.Namespace, "Namespace", errors);
+            RequireIdentifier(script.BaseName, "BaseName", errors);
+            RequireIdentifier(script.ControlClassName, "ControlClassName", errors);
+            RequireIdentifier(script.PresenterClassName, "PresenterClassName", errors);
+            RequireIdentifier(script.SettingClassName, "SettingClassName", errors);
+
+            if (script.Layout == null)
+            {
+                errors.Add("Layout is missing");
+            }
+            else if (!NamingHelper.IsValidIdentifier(script.Layout.GroupBoxName))
+            {
+                errors.Add(string.Format("Layout.GroupBoxName '{0}' is not a valid identifier",
+                    script.Layout.GroupBoxName ?? string.Empty));
+            }
+        }
+
+        /// <summary>
+        /// 驗證欄位清單：識別字合法性、全域重名、以及各型別的專屬規則。
+        /// </summary>
+        private static void ValidateFields(GenerationScript script, IList<string> errors)
+        {
+            if (script.Fields == null || script.Fields.Count == 0)
+            {
+                errors.Add("Fields is empty");
+                return;
+            }
+
+            var propertyNames = new HashSet<string>(StringComparer.Ordinal);
+            var controlNames = new HashSet<string>(StringComparer.Ordinal);
+            var labelNames = new HashSet<string>(StringComparer.Ordinal);
+
+            for (var i = 0; i < script.Fields.Count; i++)
+            {
+                var field = script.Fields[i];
+                if (field == null)
+                {
+                    errors.Add(string.Format("field #{0} is null", i));
+                    continue;
+                }
+
+                var tag = string.Format("field '{0}'",
+                    string.IsNullOrEmpty(field.KeyName) ? "#" + i : field.KeyName);
+
+                RequireIdentifier(field.PropertyName, tag + " PropertyName", errors);
+                RequireIdentifier(field.LabelName, tag + " LabelName", errors);
+                RequireIdentifier(field.ControlName, tag + " ControlName", errors);
+
+                RequireUnique(propertyNames, field.PropertyName, tag + " PropertyName", errors);
+                RequireUnique(labelNames, field.LabelName, tag + " LabelName", errors);
+                RequireUnique(controlNames, field.ControlName, tag + " ControlName", errors);
+
+                if (field.LabelBounds == null) errors.Add(tag + ": LabelBounds is missing");
+                if (field.ControlBounds == null) errors.Add(tag + ": ControlBounds is missing");
+
+                ValidateKind(field, tag, errors);
+            }
+        }
+
+        /// <summary>
+        /// 依 <see cref="ScriptField.Kind"/> 套用該型別的專屬規則。
+        /// </summary>
+        private static void ValidateKind(ScriptField field, string tag, IList<string> errors)
+        {
+            if (!ScriptKind.All.Any(x => ScriptKind.Is(field.Kind, x)))
+            {
+                errors.Add(string.Format("{0}: Kind '{1}' is not one of Text/Int/Bool/Enum",
+                    tag, field.Kind ?? string.Empty));
+                return;
+            }
+
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum))
+            {
+                ValidateEnumField(field, tag, errors);
+            }
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Int))
+            {
+                ValidateIntField(field, tag, errors);
+            }
+            else if (ScriptKind.Is(field.Kind, ScriptKind.Bool))
+            {
+                bool parsed;
+                if (!TryParseBool(field.Content, out parsed))
+                {
+                    errors.Add(string.Format("{0}: Content '{1}' is not a valid bool",
+                        tag, field.Content ?? string.Empty));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Enum 欄位：型別名與成員名須合法、成員不得重複、Content 須落在候選值之中。
+        /// </summary>
+        private static void ValidateEnumField(ScriptField field, string tag, IList<string> errors)
+        {
+            if (!NamingHelper.IsValidIdentifier(field.EnumTypeName))
+            {
+                errors.Add(string.Format("{0}: EnumTypeName '{1}' is not a valid identifier",
+                    tag, field.EnumTypeName ?? string.Empty));
+            }
+
+            if (field.Options == null || field.Options.Count == 0)
+            {
+                errors.Add(tag + ": Kind is Enum but Options is empty");
+                return;
+            }
+
+            var members = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var option in field.Options)
+            {
+                if (option == null)
+                {
+                    errors.Add(tag + ": Options contains a null entry");
+                    continue;
+                }
+
+                if (string.IsNullOrEmpty(option.Value))
+                {
+                    errors.Add(tag + ": Options contains an entry with an empty Value");
+                }
+
+                if (!NamingHelper.IsValidIdentifier(option.Member))
+                {
+                    errors.Add(string.Format("{0}: enum member '{1}' is not a valid identifier",
+                        tag, option.Member ?? string.Empty));
+                }
+                else
+                {
+                    RequireUnique(members, option.Member, tag + " enum member", errors);
+                }
+            }
+
+            var hasContent = field.Options.Any(x => x != null && string.Equals(x.Value, field.Content, StringComparison.Ordinal));
+            if (!hasContent)
+            {
+                errors.Add(string.Format("{0}: Content '{1}' not in Options", tag, field.Content ?? string.Empty));
+            }
+        }
+
+        /// <summary>
+        /// Int 欄位：Min/Max 須齊備且 Min 不得大於 Max，Content 須為合法 int 且落在範圍內。
+        /// </summary>
+        private static void ValidateIntField(ScriptField field, string tag, IList<string> errors)
+        {
+            if (!field.Min.HasValue || !field.Max.HasValue)
+            {
+                errors.Add(tag + ": Kind is Int but Min or Max is missing");
+                return;
+            }
+
+            if (field.Min.Value > field.Max.Value)
+            {
+                errors.Add(string.Format("{0}: Min {1} is greater than Max {2}",
+                    tag, field.Min.Value, field.Max.Value));
+            }
+
+            int content;
+            if (!int.TryParse(field.Content, out content))
+            {
+                errors.Add(string.Format("{0}: Content '{1}' is not a valid int", tag, field.Content ?? string.Empty));
+                return;
+            }
+
+            if (content < field.Min.Value || content > field.Max.Value)
+            {
+                errors.Add(string.Format("{0}: Content {1} is outside [{2}, {3}]",
+                    tag, content, field.Min.Value, field.Max.Value));
+            }
+        }
+
+        /// <summary>
+        /// 解析布林字面值，接受 true/false/0/1/yes/no。
+        /// </summary>
+        /// <param name="text">待解析的文字。</param>
+        /// <param name="value">解析結果。</param>
+        /// <returns>可解析時為 <c>true</c>。</returns>
+        public static bool TryParseBool(string text, out bool value)
+        {
+            value = false;
+            if (string.IsNullOrEmpty(text)) return false;
+
+            switch (text.Trim().ToLowerInvariant())
+            {
+                case "true":
+                case "1":
+                case "yes":
+                    value = true;
+                    return true;
+
+                case "false":
+                case "0":
+                case "no":
+                    value = false;
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 要求是合法 C# 識別字，否則記一筆錯誤。
+        /// </summary>
+        private static void RequireIdentifier(string value, string label, IList<string> errors)
+        {
+            if (!NamingHelper.IsValidIdentifier(value))
+            {
+                errors.Add(string.Format("{0} '{1}' is not a valid identifier", label, value ?? string.Empty));
+            }
+        }
+
+        /// <summary>
+        /// 要求是合法的 namespace（一段以上的識別字，以 <c>.</c> 相接），否則記一筆錯誤。
+        /// </summary>
+        private static void RequireNamespace(string value, string label, IList<string> errors)
+        {
+            if (string.IsNullOrEmpty(value) || !value.Split('.').All(NamingHelper.IsValidIdentifier))
+            {
+                errors.Add(string.Format("{0} '{1}' is not a valid namespace", label, value ?? string.Empty));
+            }
+        }
+
+        /// <summary>
+        /// 要求在整份腳本內未曾出現過，否則記一筆重名錯誤。
+        /// </summary>
+        private static void RequireUnique(HashSet<string> seen, string value, string label, IList<string> errors)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+
+            if (!seen.Add(value))
+            {
+                errors.Add(string.Format("{0} '{1}' is duplicated", label, value));
+            }
+        }
+    }
+}
