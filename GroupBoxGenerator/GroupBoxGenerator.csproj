@@ -12,6 +12,7 @@
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <Deterministic>true</Deterministic>
+    <ApplicationIcon>Resources\GroupBoxGenerator.ico</ApplicationIcon>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -55,6 +56,7 @@
   <ItemGroup>
     <Compile Include="ClipboardExporter.cs" />
     <Compile Include="CodeGenerator.cs" />
+    <Compile Include="FolderSelectDialog.cs" />
     <Compile Include="IniCommentFormat.cs" />
     <Compile Include="IniWriter.cs" />
     <Compile Include="KindRules.cs" />
@@ -97,6 +99,7 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <None Include="packages.config" />
+    <Content Include="Resources\GroupBoxGenerator.ico" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>
@@ -113,6 +116,7 @@
   <ItemGroup>
     <None Include="docs\requirement.md" />
     <None Include="docs\implementation-plan.md" />
+    <None Include="Resources\GroupBoxGenerator.spec.txt" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

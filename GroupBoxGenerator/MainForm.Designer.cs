@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             this.components = new System.ComponentModel.Container();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
             this.msMenu = new System.Windows.Forms.MenuStrip();
             this.tsmiView = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiLayoutSetting = new System.Windows.Forms.ToolStripMenuItem();
@@ -375,6 +376,7 @@
             // txtTextContent
             // 
             this.txtTextContent.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtTextContent.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.txtTextContent.Location = new System.Drawing.Point(3, 3);
             this.txtTextContent.Multiline = true;
             this.txtTextContent.Name = "txtTextContent";
@@ -776,6 +778,7 @@
             // 
             // pnlPreview
             // 
+            this.pnlPreview.AutoScroll = true;
             this.pnlPreview.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlPreview.Location = new System.Drawing.Point(3, 38);
             this.pnlPreview.Name = "pnlPreview";
@@ -816,6 +819,7 @@
             this.Controls.Add(this.tlpMain);
             this.Controls.Add(this.tsStatus);
             this.Controls.Add(this.msMenu);
+            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "MainForm";
             this.Text = "MainForm";
             this.msMenu.ResumeLayout(false);

@@ -190,6 +190,7 @@ namespace GroupBoxGenerator
                 builder.AppendLine("            this." + layout.GroupBoxName + ".Controls.Add(this." + field.ControlName + ");");
             }
 
+            builder.AppendLine("            this." + layout.GroupBoxName + ".Dock = System.Windows.Forms.DockStyle.Fill;");
             builder.AppendLine("            this." + layout.GroupBoxName + ".Location = new System.Drawing.Point(0, 0);");
             builder.AppendLine("            this." + layout.GroupBoxName + ".Padding = new System.Windows.Forms.Padding(0);");
             builder.AppendLine("            this." + layout.GroupBoxName + ".Name = \"" + layout.GroupBoxName + "\";");
@@ -263,6 +264,8 @@ namespace GroupBoxGenerator
             builder.AppendLine("            // ");
             builder.AppendLine("            // " + name);
             builder.AppendLine("            // ");
+            builder.AppendLine("            this." + name + ".Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) ");
+            builder.AppendLine("            | System.Windows.Forms.AnchorStyles.Right)));");
 
             if (ScriptKind.Is(field.Kind, ScriptKind.Enum))
             {

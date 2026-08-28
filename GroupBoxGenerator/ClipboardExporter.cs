@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.Design;
@@ -35,8 +34,9 @@ namespace GroupBoxGenerator
         /// 會被複製到設計工具元件上的屬性，順序有意義。
         /// <para>
         /// <c>AutoSize</c> 必須早於 <c>Size</c>（不然尺寸會被自動縮放蓋掉），
-        /// <c>Minimum</c>/<c>Maximum</c> 必須早於 <c>Value</c>（不然初始值會被夾掉）。
-        /// 用白名單而不是「全部 ShouldSerialize 的屬性」：後者會連 <c>Font</c>、<c>Anchor</c>
+        /// <c>Minimum</c>/<c>Maximum</c> 必須早於 <c>Value</c>（不然初始值會被夾掉），
+        /// <c>Anchor</c> 必須晚於 <c>Location</c>/<c>Size</c>（不然錨點距離會照舊邊界算）。
+        /// 用白名單而不是「全部 ShouldSerialize 的屬性」：後者會連 <c>Font</c>
         /// 這類不該跟著跑的東西一起搬走。
         /// </para>
         /// </summary>
@@ -56,7 +56,9 @@ namespace GroupBoxGenerator
             "Maximum",
             "Value",
             "Location",
-            "Size"
+            "Size",
+            // Anchor 必須排在 Location/Size 之後，先有邊界才算得出錨點距離。
+            "Anchor"
         };
 
         /// <summary>

@@ -106,6 +106,10 @@ namespace GroupBoxGenerator
             control.Name = field.ControlName;
             control.Location = new Point(field.ControlBounds.X, field.ControlBounds.Y);
             control.Size = new Size(field.ControlBounds.Width, field.ControlBounds.Height);
+
+            // Anchor 要在 Location/Size 之後設，版面引擎才會以腳本給的邊界算錨點距離。
+            // 與產出的 Designer 程式碼一致：輸入控制項跟著 GroupBox 變寬，Label 不動。
+            control.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             return control;
         }
 

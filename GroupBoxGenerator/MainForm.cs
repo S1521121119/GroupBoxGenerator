@@ -16,8 +16,8 @@ namespace GroupBoxGenerator
         {
             InitializeComponent();
             _splitBarPosition = new Size((int)(splBody.Width * 0.64), (int)(splBody.Height * 0.64));
-            Caption = "My Custom Template";
-            Title = "DEMO";
+            Caption = "GroupBox Generator";
+            Title = "GroupBox Generator";
             Version = Assembly.GetExecutingAssembly().GetName().Version;
             ReleaseDate = File.GetLastWriteTime(Assembly.GetExecutingAssembly().Location);
             SubPanelStatus = SubPanelMode.Docked;
@@ -310,6 +310,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private void BtnAnalysis_Click(object sender, EventArgs e)
         {
+            txtTextContent.BackColor = SystemColors.Window;
             Log("Analysis start");
 
             txtSectionName.Clear();
@@ -324,6 +325,7 @@ namespace GroupBoxGenerator
 
             if (model == null)
             {
+                txtTextContent.BackColor = Color.LightPink;
                 Log("Analysis aborted");
                 return;
             }
@@ -883,7 +885,7 @@ namespace GroupBoxGenerator
                 return;
             }
 
-            using (var dialog = new FolderBrowserDialog { Description = "選擇產出目錄" })
+            using (var dialog = new FolderSelectDialog())
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
@@ -898,7 +900,7 @@ namespace GroupBoxGenerator
                     { CodeGenerator.PresenterFileName(_script), CodeGenerator.GeneratePresenter(_script) }
                 };
 
-                if (!ConfirmOverwrite(dialog.SelectedPath, files.Keys))
+                if (!ConfirmOverwrite(dialog.DirectoryPath, files.Keys))
                 {
                     Log("Generator cancelled (overwrite declined)");
                     return;
@@ -906,7 +908,7 @@ namespace GroupBoxGenerator
 
                 foreach (var file in files)
                 {
-                    var path = Path.Combine(dialog.SelectedPath, file.Key);
+                    var path = Path.Combine(dialog.DirectoryPath, file.Key);
                     File.WriteAllText(path, file.Value, new UTF8Encoding(true));
                     Log("Wrote " + path);
                 }
