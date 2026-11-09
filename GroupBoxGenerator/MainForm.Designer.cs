@@ -31,6 +31,9 @@
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
             this.msMenu = new System.Windows.Forms.MenuStrip();
+            this.tsmiFile = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmiLoadScript = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmiSaveScript = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiView = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiLayoutSetting = new System.Windows.Forms.ToolStripMenuItem();
             this.tssOrientation = new System.Windows.Forms.ToolStripSeparator();
@@ -53,20 +56,16 @@
             this.pnlExecuteZone = new System.Windows.Forms.Panel();
             this.splWorkspace = new System.Windows.Forms.SplitContainer();
             this.tlpSource = new System.Windows.Forms.TableLayoutPanel();
-            this.tbSource = new System.Windows.Forms.TabControl();
-            this.tpIni = new System.Windows.Forms.TabPage();
             this.txtTextContent = new System.Windows.Forms.TextBox();
-            this.tpPlain = new System.Windows.Forms.TabPage();
-            this.txtPlain = new System.Windows.Forms.TextBox();
             this.pnlSourceTools = new System.Windows.Forms.FlowLayoutPanel();
             this.btnAnalysis = new System.Windows.Forms.Button();
-            this.btnToPlain = new System.Windows.Forms.Button();
-            this.tlpResult = new System.Windows.Forms.TableLayoutPanel();
-            this.pnlResultTools = new System.Windows.Forms.FlowLayoutPanel();
-            this.btnGenerator = new System.Windows.Forms.Button();
-            this.btnRendering = new System.Windows.Forms.Button();
             this.tbAnalysisResult = new System.Windows.Forms.TabControl();
             this.tpConfig = new System.Windows.Forms.TabPage();
+            this.tlpConfigPage = new System.Windows.Forms.TableLayoutPanel();
+            this.pnlConfigTools = new System.Windows.Forms.FlowLayoutPanel();
+            this.btnUpdate = new System.Windows.Forms.Button();
+            this.tbConfigView = new System.Windows.Forms.TabControl();
+            this.tpEditor = new System.Windows.Forms.TabPage();
             this.tlpConfigBody = new System.Windows.Forms.TableLayoutPanel();
             this.lblSection = new System.Windows.Forms.Label();
             this.txtSectionName = new System.Windows.Forms.TextBox();
@@ -83,14 +82,13 @@
             this.colValue = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.tpScript = new System.Windows.Forms.TabPage();
             this.txtScript = new System.Windows.Forms.TextBox();
-            this.pnlScriptTools = new System.Windows.Forms.FlowLayoutPanel();
-            this.btnLoadScript = new System.Windows.Forms.Button();
-            this.btnSaveScript = new System.Windows.Forms.Button();
             this.tpPreview = new System.Windows.Forms.TabPage();
             this.tlpPreviewBody = new System.Windows.Forms.TableLayoutPanel();
             this.pnlPreviewTools = new System.Windows.Forms.FlowLayoutPanel();
             this.btnCopy = new System.Windows.Forms.Button();
             this.pnlPreview = new System.Windows.Forms.Panel();
+            this.pnlExportTools = new System.Windows.Forms.FlowLayoutPanel();
+            this.btnExport = new System.Windows.Forms.Button();
             this.pnlInformation = new System.Windows.Forms.Panel();
             this.rtxLogBox = new System.Windows.Forms.RichTextBox();
             this.ttKeyInfo = new System.Windows.Forms.ToolTip(this.components);
@@ -109,34 +107,58 @@
             this.splWorkspace.Panel2.SuspendLayout();
             this.splWorkspace.SuspendLayout();
             this.tlpSource.SuspendLayout();
-            this.tbSource.SuspendLayout();
-            this.tpIni.SuspendLayout();
-            this.tpPlain.SuspendLayout();
             this.pnlSourceTools.SuspendLayout();
-            this.tlpResult.SuspendLayout();
-            this.pnlResultTools.SuspendLayout();
             this.tbAnalysisResult.SuspendLayout();
             this.tpConfig.SuspendLayout();
+            this.tlpConfigPage.SuspendLayout();
+            this.pnlConfigTools.SuspendLayout();
+            this.tbConfigView.SuspendLayout();
+            this.tpEditor.SuspendLayout();
             this.tlpConfigBody.SuspendLayout();
             this.tlpKeyProperty.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.dgvValueProperty)).BeginInit();
             this.tpScript.SuspendLayout();
-            this.pnlScriptTools.SuspendLayout();
             this.tpPreview.SuspendLayout();
             this.tlpPreviewBody.SuspendLayout();
             this.pnlPreviewTools.SuspendLayout();
+            this.pnlExportTools.SuspendLayout();
             this.pnlInformation.SuspendLayout();
             this.SuspendLayout();
             // 
             // msMenu
             // 
             this.msMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.tsmiFile,
             this.tsmiView});
             this.msMenu.Location = new System.Drawing.Point(0, 0);
             this.msMenu.Name = "msMenu";
             this.msMenu.Size = new System.Drawing.Size(784, 24);
             this.msMenu.TabIndex = 2;
             this.msMenu.Text = "menuStrip1";
+            // 
+            // tsmiFile
+            // 
+            this.tsmiFile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.tsmiLoadScript,
+            this.tsmiSaveScript});
+            this.tsmiFile.Name = "tsmiFile";
+            this.tsmiFile.Size = new System.Drawing.Size(37, 20);
+            this.tsmiFile.Text = "File";
+            // 
+            // tsmiLoadScript
+            // 
+            this.tsmiLoadScript.Name = "tsmiLoadScript";
+            this.tsmiLoadScript.Size = new System.Drawing.Size(133, 22);
+            this.tsmiLoadScript.Text = "Load Script";
+            this.tsmiLoadScript.Click += new System.EventHandler(this.TsmiLoadScript_Click);
+            // 
+            // tsmiSaveScript
+            // 
+            this.tsmiSaveScript.Enabled = false;
+            this.tsmiSaveScript.Name = "tsmiSaveScript";
+            this.tsmiSaveScript.Size = new System.Drawing.Size(133, 22);
+            this.tsmiSaveScript.Text = "Save Script";
+            this.tsmiSaveScript.Click += new System.EventHandler(this.TsmiSaveScript_Click);
             // 
             // tsmiView
             // 
@@ -331,91 +353,46 @@
             // 
             // splWorkspace.Panel2
             // 
-            this.splWorkspace.Panel2.Controls.Add(this.tlpResult);
+            this.splWorkspace.Panel2.Controls.Add(this.tbAnalysisResult);
             this.splWorkspace.Size = new System.Drawing.Size(778, 362);
-            this.splWorkspace.SplitterDistance = 366;
+            this.splWorkspace.SplitterDistance = 326;
             this.splWorkspace.TabIndex = 3;
             // 
             // tlpSource
             // 
-            this.tlpSource.ColumnCount = 2;
+            this.tlpSource.ColumnCount = 1;
             this.tlpSource.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpSource.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 87F));
-            this.tlpSource.Controls.Add(this.tbSource, 0, 0);
-            this.tlpSource.Controls.Add(this.pnlSourceTools, 1, 0);
+            this.tlpSource.Controls.Add(this.txtTextContent, 0, 1);
+            this.tlpSource.Controls.Add(this.pnlSourceTools, 0, 0);
             this.tlpSource.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpSource.Location = new System.Drawing.Point(0, 0);
             this.tlpSource.Name = "tlpSource";
-            this.tlpSource.RowCount = 1;
+            this.tlpSource.RowCount = 2;
+            this.tlpSource.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35F));
             this.tlpSource.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpSource.Size = new System.Drawing.Size(366, 362);
+            this.tlpSource.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20F));
+            this.tlpSource.Size = new System.Drawing.Size(326, 362);
             this.tlpSource.TabIndex = 4;
-            // 
-            // tbSource
-            // 
-            this.tbSource.Controls.Add(this.tpIni);
-            this.tbSource.Controls.Add(this.tpPlain);
-            this.tbSource.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tbSource.Location = new System.Drawing.Point(3, 3);
-            this.tbSource.Name = "tbSource";
-            this.tbSource.SelectedIndex = 0;
-            this.tbSource.Size = new System.Drawing.Size(273, 356);
-            this.tbSource.TabIndex = 3;
-            // 
-            // tpIni
-            // 
-            this.tpIni.Controls.Add(this.txtTextContent);
-            this.tpIni.Location = new System.Drawing.Point(4, 22);
-            this.tpIni.Name = "tpIni";
-            this.tpIni.Padding = new System.Windows.Forms.Padding(3);
-            this.tpIni.Size = new System.Drawing.Size(265, 330);
-            this.tpIni.TabIndex = 0;
-            this.tpIni.Text = "Ini";
-            this.tpIni.UseVisualStyleBackColor = true;
             // 
             // txtTextContent
             // 
             this.txtTextContent.Dock = System.Windows.Forms.DockStyle.Fill;
             this.txtTextContent.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtTextContent.Location = new System.Drawing.Point(3, 3);
+            this.txtTextContent.Location = new System.Drawing.Point(3, 38);
             this.txtTextContent.Multiline = true;
             this.txtTextContent.Name = "txtTextContent";
-            this.txtTextContent.Size = new System.Drawing.Size(259, 324);
+            this.txtTextContent.Size = new System.Drawing.Size(320, 321);
             this.txtTextContent.TabIndex = 0;
-            // 
-            // tpPlain
-            // 
-            this.tpPlain.Controls.Add(this.txtPlain);
-            this.tpPlain.Location = new System.Drawing.Point(4, 22);
-            this.tpPlain.Name = "tpPlain";
-            this.tpPlain.Padding = new System.Windows.Forms.Padding(3);
-            this.tpPlain.Size = new System.Drawing.Size(265, 330);
-            this.tpPlain.TabIndex = 1;
-            this.tpPlain.Text = "Plain";
-            this.tpPlain.UseVisualStyleBackColor = true;
-            // 
-            // txtPlain
-            // 
-            this.txtPlain.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.txtPlain.Font = new System.Drawing.Font("Consolas", 9F);
-            this.txtPlain.Location = new System.Drawing.Point(3, 3);
-            this.txtPlain.Multiline = true;
-            this.txtPlain.Name = "txtPlain";
-            this.txtPlain.ReadOnly = true;
-            this.txtPlain.ScrollBars = System.Windows.Forms.ScrollBars.Both;
-            this.txtPlain.Size = new System.Drawing.Size(259, 324);
-            this.txtPlain.TabIndex = 1;
-            this.txtPlain.WordWrap = false;
+            this.txtTextContent.TextChanged += new System.EventHandler(this.ChangeTracking_TextChanged);
             // 
             // pnlSourceTools
             // 
             this.pnlSourceTools.Controls.Add(this.btnAnalysis);
-            this.pnlSourceTools.Controls.Add(this.btnToPlain);
             this.pnlSourceTools.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlSourceTools.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
-            this.pnlSourceTools.Location = new System.Drawing.Point(282, 3);
+            this.pnlSourceTools.Location = new System.Drawing.Point(3, 3);
             this.pnlSourceTools.Name = "pnlSourceTools";
-            this.pnlSourceTools.Size = new System.Drawing.Size(81, 356);
+            this.pnlSourceTools.Size = new System.Drawing.Size(320, 29);
             this.pnlSourceTools.TabIndex = 5;
             // 
             // btnAnalysis
@@ -428,84 +405,84 @@
             this.btnAnalysis.UseVisualStyleBackColor = true;
             this.btnAnalysis.Click += new System.EventHandler(this.BtnAnalysis_Click);
             // 
-            // btnToPlain
-            // 
-            this.btnToPlain.Location = new System.Drawing.Point(3, 32);
-            this.btnToPlain.Name = "btnToPlain";
-            this.btnToPlain.Size = new System.Drawing.Size(75, 23);
-            this.btnToPlain.TabIndex = 2;
-            this.btnToPlain.Text = "ToPlain";
-            this.btnToPlain.UseVisualStyleBackColor = true;
-            this.btnToPlain.Click += new System.EventHandler(this.BtnToPlain_Click);
-            // 
-            // tlpResult
-            // 
-            this.tlpResult.ColumnCount = 1;
-            this.tlpResult.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpResult.Controls.Add(this.pnlResultTools, 0, 0);
-            this.tlpResult.Controls.Add(this.tbAnalysisResult, 0, 1);
-            this.tlpResult.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tlpResult.Location = new System.Drawing.Point(0, 0);
-            this.tlpResult.Name = "tlpResult";
-            this.tlpResult.RowCount = 2;
-            this.tlpResult.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35F));
-            this.tlpResult.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpResult.Size = new System.Drawing.Size(408, 362);
-            this.tlpResult.TabIndex = 1;
-            // 
-            // pnlResultTools
-            // 
-            this.pnlResultTools.Controls.Add(this.btnGenerator);
-            this.pnlResultTools.Controls.Add(this.btnRendering);
-            this.pnlResultTools.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pnlResultTools.FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft;
-            this.pnlResultTools.Location = new System.Drawing.Point(3, 3);
-            this.pnlResultTools.Name = "pnlResultTools";
-            this.pnlResultTools.Size = new System.Drawing.Size(402, 29);
-            this.pnlResultTools.TabIndex = 2;
-            // 
-            // btnGenerator
-            // 
-            this.btnGenerator.Location = new System.Drawing.Point(324, 3);
-            this.btnGenerator.Name = "btnGenerator";
-            this.btnGenerator.Size = new System.Drawing.Size(75, 23);
-            this.btnGenerator.TabIndex = 0;
-            this.btnGenerator.Text = "Generator";
-            this.btnGenerator.UseVisualStyleBackColor = true;
-            this.btnGenerator.Click += new System.EventHandler(this.BtnGenerator_Click);
-            // 
-            // btnRendering
-            // 
-            this.btnRendering.Location = new System.Drawing.Point(243, 3);
-            this.btnRendering.Name = "btnRendering";
-            this.btnRendering.Size = new System.Drawing.Size(75, 23);
-            this.btnRendering.TabIndex = 1;
-            this.btnRendering.Text = "Rendering";
-            this.btnRendering.UseVisualStyleBackColor = true;
-            this.btnRendering.Click += new System.EventHandler(this.BtnRendering_Click);
-            // 
             // tbAnalysisResult
             // 
             this.tbAnalysisResult.Controls.Add(this.tpConfig);
-            this.tbAnalysisResult.Controls.Add(this.tpScript);
             this.tbAnalysisResult.Controls.Add(this.tpPreview);
             this.tbAnalysisResult.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tbAnalysisResult.Location = new System.Drawing.Point(3, 38);
+            this.tbAnalysisResult.Location = new System.Drawing.Point(0, 0);
             this.tbAnalysisResult.Name = "tbAnalysisResult";
             this.tbAnalysisResult.SelectedIndex = 0;
-            this.tbAnalysisResult.Size = new System.Drawing.Size(402, 321);
+            this.tbAnalysisResult.Size = new System.Drawing.Size(448, 362);
             this.tbAnalysisResult.TabIndex = 3;
             // 
             // tpConfig
             // 
-            this.tpConfig.Controls.Add(this.tlpConfigBody);
+            this.tpConfig.Controls.Add(this.tlpConfigPage);
             this.tpConfig.Location = new System.Drawing.Point(4, 22);
             this.tpConfig.Name = "tpConfig";
             this.tpConfig.Padding = new System.Windows.Forms.Padding(3);
-            this.tpConfig.Size = new System.Drawing.Size(394, 295);
+            this.tpConfig.Size = new System.Drawing.Size(440, 336);
             this.tpConfig.TabIndex = 0;
             this.tpConfig.Text = "Config";
             this.tpConfig.UseVisualStyleBackColor = true;
+            // 
+            // tlpConfigPage
+            // 
+            this.tlpConfigPage.ColumnCount = 1;
+            this.tlpConfigPage.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpConfigPage.Controls.Add(this.pnlConfigTools, 0, 0);
+            this.tlpConfigPage.Controls.Add(this.tbConfigView, 0, 0);
+            this.tlpConfigPage.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tlpConfigPage.Location = new System.Drawing.Point(3, 3);
+            this.tlpConfigPage.Name = "tlpConfigPage";
+            this.tlpConfigPage.RowCount = 2;
+            this.tlpConfigPage.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpConfigPage.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35F));
+            this.tlpConfigPage.Size = new System.Drawing.Size(434, 330);
+            this.tlpConfigPage.TabIndex = 4;
+            // 
+            // pnlConfigTools
+            // 
+            this.pnlConfigTools.Controls.Add(this.btnUpdate);
+            this.pnlConfigTools.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pnlConfigTools.FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft;
+            this.pnlConfigTools.Location = new System.Drawing.Point(3, 298);
+            this.pnlConfigTools.Name = "pnlConfigTools";
+            this.pnlConfigTools.Size = new System.Drawing.Size(428, 29);
+            this.pnlConfigTools.TabIndex = 6;
+            // 
+            // btnUpdate
+            // 
+            this.btnUpdate.Location = new System.Drawing.Point(350, 3);
+            this.btnUpdate.Name = "btnUpdate";
+            this.btnUpdate.Size = new System.Drawing.Size(75, 23);
+            this.btnUpdate.TabIndex = 3;
+            this.btnUpdate.Text = "Update";
+            this.btnUpdate.UseVisualStyleBackColor = true;
+            this.btnUpdate.Click += new System.EventHandler(this.BtnUpdateContent_Click);
+            // 
+            // tbConfigView
+            // 
+            this.tbConfigView.Controls.Add(this.tpEditor);
+            this.tbConfigView.Controls.Add(this.tpScript);
+            this.tbConfigView.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tbConfigView.Location = new System.Drawing.Point(3, 3);
+            this.tbConfigView.Name = "tbConfigView";
+            this.tbConfigView.SelectedIndex = 0;
+            this.tbConfigView.Size = new System.Drawing.Size(428, 289);
+            this.tbConfigView.TabIndex = 3;
+            // 
+            // tpEditor
+            // 
+            this.tpEditor.Controls.Add(this.tlpConfigBody);
+            this.tpEditor.Location = new System.Drawing.Point(4, 22);
+            this.tpEditor.Name = "tpEditor";
+            this.tpEditor.Padding = new System.Windows.Forms.Padding(3);
+            this.tpEditor.Size = new System.Drawing.Size(420, 263);
+            this.tpEditor.TabIndex = 0;
+            this.tpEditor.Text = "Editor";
+            this.tpEditor.UseVisualStyleBackColor = true;
             // 
             // tlpConfigBody
             // 
@@ -530,7 +507,7 @@
             this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
             this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 64F));
             this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpConfigBody.Size = new System.Drawing.Size(388, 289);
+            this.tlpConfigBody.Size = new System.Drawing.Size(414, 257);
             this.tlpConfigBody.TabIndex = 2;
             // 
             // lblSection
@@ -550,7 +527,7 @@
             this.txtSectionName.Location = new System.Drawing.Point(81, 3);
             this.txtSectionName.Name = "txtSectionName";
             this.txtSectionName.ReadOnly = true;
-            this.txtSectionName.Size = new System.Drawing.Size(304, 22);
+            this.txtSectionName.Size = new System.Drawing.Size(330, 22);
             this.txtSectionName.TabIndex = 2;
             // 
             // lblNamespace
@@ -569,8 +546,9 @@
             this.txtNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
             this.txtNamespace.Location = new System.Drawing.Point(81, 31);
             this.txtNamespace.Name = "txtNamespace";
-            this.txtNamespace.Size = new System.Drawing.Size(304, 22);
+            this.txtNamespace.Size = new System.Drawing.Size(330, 22);
             this.txtNamespace.TabIndex = 3;
+            this.txtNamespace.TextChanged += new System.EventHandler(this.ChangeTracking_TextChanged);
             // 
             // lblBaseName
             // 
@@ -588,8 +566,9 @@
             this.txtBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
             this.txtBaseName.Location = new System.Drawing.Point(81, 59);
             this.txtBaseName.Name = "txtBaseName";
-            this.txtBaseName.Size = new System.Drawing.Size(304, 22);
+            this.txtBaseName.Size = new System.Drawing.Size(330, 22);
             this.txtBaseName.TabIndex = 5;
+            this.txtBaseName.TextChanged += new System.EventHandler(this.ChangeTracking_TextChanged);
             // 
             // lblComment
             // 
@@ -610,7 +589,7 @@
             this.txtSectionComment.Name = "txtSectionComment";
             this.txtSectionComment.ReadOnly = true;
             this.txtSectionComment.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-            this.txtSectionComment.Size = new System.Drawing.Size(304, 58);
+            this.txtSectionComment.Size = new System.Drawing.Size(330, 58);
             this.txtSectionComment.TabIndex = 3;
             // 
             // tlpKeyProperty
@@ -627,7 +606,7 @@
             this.tlpKeyProperty.Name = "tlpKeyProperty";
             this.tlpKeyProperty.RowCount = 1;
             this.tlpKeyProperty.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpKeyProperty.Size = new System.Drawing.Size(388, 141);
+            this.tlpKeyProperty.Size = new System.Drawing.Size(414, 109);
             this.tlpKeyProperty.TabIndex = 8;
             // 
             // lstKeyList
@@ -637,7 +616,7 @@
             this.lstKeyList.ItemHeight = 12;
             this.lstKeyList.Location = new System.Drawing.Point(3, 3);
             this.lstKeyList.Name = "lstKeyList";
-            this.lstKeyList.Size = new System.Drawing.Size(118, 135);
+            this.lstKeyList.Size = new System.Drawing.Size(126, 103);
             this.lstKeyList.TabIndex = 1;
             this.lstKeyList.SelectedIndexChanged += new System.EventHandler(this.LstKeyList_SelectedIndexChanged);
             // 
@@ -651,16 +630,18 @@
             this.colProperty,
             this.colValue});
             this.dgvValueProperty.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.dgvValueProperty.Location = new System.Drawing.Point(127, 3);
+            this.dgvValueProperty.Location = new System.Drawing.Point(135, 3);
             this.dgvValueProperty.MultiSelect = false;
             this.dgvValueProperty.Name = "dgvValueProperty";
             this.dgvValueProperty.RowHeadersVisible = false;
             this.dgvValueProperty.RowTemplate.Height = 24;
             this.dgvValueProperty.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.CellSelect;
-            this.dgvValueProperty.Size = new System.Drawing.Size(258, 135);
+            this.dgvValueProperty.Size = new System.Drawing.Size(276, 103);
             this.dgvValueProperty.TabIndex = 0;
             this.dgvValueProperty.CellEndEdit += new System.Windows.Forms.DataGridViewCellEventHandler(this.DgvValueProperty_CellEndEdit);
             this.dgvValueProperty.CellValidating += new System.Windows.Forms.DataGridViewCellValidatingEventHandler(this.DgvValueProperty_CellValidating);
+            this.dgvValueProperty.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.DgvValueProperty_CellValueChanged);
+            this.dgvValueProperty.CurrentCellDirtyStateChanged += new System.EventHandler(this.DgvValueProperty_CurrentCellDirtyStateChanged);
             // 
             // colProperty
             // 
@@ -678,12 +659,11 @@
             // tpScript
             // 
             this.tpScript.Controls.Add(this.txtScript);
-            this.tpScript.Controls.Add(this.pnlScriptTools);
             this.tpScript.Location = new System.Drawing.Point(4, 22);
             this.tpScript.Name = "tpScript";
             this.tpScript.Padding = new System.Windows.Forms.Padding(3);
-            this.tpScript.Size = new System.Drawing.Size(394, 295);
-            this.tpScript.TabIndex = 2;
+            this.tpScript.Size = new System.Drawing.Size(420, 263);
+            this.tpScript.TabIndex = 1;
             this.tpScript.Text = "Script";
             this.tpScript.UseVisualStyleBackColor = true;
             // 
@@ -691,45 +671,14 @@
             // 
             this.txtScript.Dock = System.Windows.Forms.DockStyle.Fill;
             this.txtScript.Font = new System.Drawing.Font("Consolas", 9F);
-            this.txtScript.Location = new System.Drawing.Point(3, 33);
+            this.txtScript.Location = new System.Drawing.Point(3, 3);
             this.txtScript.Multiline = true;
             this.txtScript.Name = "txtScript";
             this.txtScript.ReadOnly = true;
             this.txtScript.ScrollBars = System.Windows.Forms.ScrollBars.Both;
-            this.txtScript.Size = new System.Drawing.Size(388, 259);
-            this.txtScript.TabIndex = 1;
+            this.txtScript.Size = new System.Drawing.Size(414, 257);
+            this.txtScript.TabIndex = 2;
             this.txtScript.WordWrap = false;
-            // 
-            // pnlScriptTools
-            // 
-            this.pnlScriptTools.Controls.Add(this.btnLoadScript);
-            this.pnlScriptTools.Controls.Add(this.btnSaveScript);
-            this.pnlScriptTools.Dock = System.Windows.Forms.DockStyle.Top;
-            this.pnlScriptTools.Location = new System.Drawing.Point(3, 3);
-            this.pnlScriptTools.Name = "pnlScriptTools";
-            this.pnlScriptTools.Size = new System.Drawing.Size(388, 30);
-            this.pnlScriptTools.TabIndex = 0;
-            // 
-            // btnLoadScript
-            // 
-            this.btnLoadScript.Location = new System.Drawing.Point(3, 3);
-            this.btnLoadScript.Name = "btnLoadScript";
-            this.btnLoadScript.Size = new System.Drawing.Size(85, 23);
-            this.btnLoadScript.TabIndex = 0;
-            this.btnLoadScript.Text = "Load Script";
-            this.btnLoadScript.UseVisualStyleBackColor = true;
-            this.btnLoadScript.Click += new System.EventHandler(this.BtnLoadScript_Click);
-            // 
-            // btnSaveScript
-            // 
-            this.btnSaveScript.Enabled = false;
-            this.btnSaveScript.Location = new System.Drawing.Point(94, 3);
-            this.btnSaveScript.Name = "btnSaveScript";
-            this.btnSaveScript.Size = new System.Drawing.Size(85, 23);
-            this.btnSaveScript.TabIndex = 1;
-            this.btnSaveScript.Text = "Save Script";
-            this.btnSaveScript.UseVisualStyleBackColor = true;
-            this.btnSaveScript.Click += new System.EventHandler(this.BtnSaveScript_Click);
             // 
             // tpPreview
             // 
@@ -737,24 +686,26 @@
             this.tpPreview.Location = new System.Drawing.Point(4, 22);
             this.tpPreview.Name = "tpPreview";
             this.tpPreview.Padding = new System.Windows.Forms.Padding(3);
-            this.tpPreview.Size = new System.Drawing.Size(394, 295);
+            this.tpPreview.Size = new System.Drawing.Size(440, 336);
             this.tpPreview.TabIndex = 1;
             this.tpPreview.Text = "Preview";
             this.tpPreview.UseVisualStyleBackColor = true;
             // 
             // tlpPreviewBody
             // 
-            this.tlpPreviewBody.ColumnCount = 1;
-            this.tlpPreviewBody.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpPreviewBody.ColumnCount = 2;
+            this.tlpPreviewBody.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
+            this.tlpPreviewBody.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.tlpPreviewBody.Controls.Add(this.pnlPreviewTools, 0, 0);
             this.tlpPreviewBody.Controls.Add(this.pnlPreview, 0, 1);
+            this.tlpPreviewBody.Controls.Add(this.pnlExportTools, 1, 0);
             this.tlpPreviewBody.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpPreviewBody.Location = new System.Drawing.Point(3, 3);
             this.tlpPreviewBody.Name = "tlpPreviewBody";
             this.tlpPreviewBody.RowCount = 2;
             this.tlpPreviewBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35F));
             this.tlpPreviewBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpPreviewBody.Size = new System.Drawing.Size(388, 289);
+            this.tlpPreviewBody.Size = new System.Drawing.Size(434, 330);
             this.tlpPreviewBody.TabIndex = 0;
             // 
             // pnlPreviewTools
@@ -763,7 +714,7 @@
             this.pnlPreviewTools.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlPreviewTools.Location = new System.Drawing.Point(3, 3);
             this.pnlPreviewTools.Name = "pnlPreviewTools";
-            this.pnlPreviewTools.Size = new System.Drawing.Size(382, 29);
+            this.pnlPreviewTools.Size = new System.Drawing.Size(211, 29);
             this.pnlPreviewTools.TabIndex = 3;
             // 
             // btnCopy
@@ -779,11 +730,32 @@
             // pnlPreview
             // 
             this.pnlPreview.AutoScroll = true;
+            this.tlpPreviewBody.SetColumnSpan(this.pnlPreview, 2);
             this.pnlPreview.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlPreview.Location = new System.Drawing.Point(3, 38);
             this.pnlPreview.Name = "pnlPreview";
-            this.pnlPreview.Size = new System.Drawing.Size(382, 248);
+            this.pnlPreview.Size = new System.Drawing.Size(428, 289);
             this.pnlPreview.TabIndex = 4;
+            // 
+            // pnlExportTools
+            // 
+            this.pnlExportTools.Controls.Add(this.btnExport);
+            this.pnlExportTools.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pnlExportTools.FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft;
+            this.pnlExportTools.Location = new System.Drawing.Point(220, 3);
+            this.pnlExportTools.Name = "pnlExportTools";
+            this.pnlExportTools.Size = new System.Drawing.Size(211, 29);
+            this.pnlExportTools.TabIndex = 5;
+            // 
+            // btnExport
+            // 
+            this.btnExport.Location = new System.Drawing.Point(133, 3);
+            this.btnExport.Name = "btnExport";
+            this.btnExport.Size = new System.Drawing.Size(75, 23);
+            this.btnExport.TabIndex = 0;
+            this.btnExport.Text = "Export";
+            this.btnExport.UseVisualStyleBackColor = true;
+            this.btnExport.Click += new System.EventHandler(this.BtnExport_Click);
             // 
             // pnlInformation
             // 
@@ -798,7 +770,7 @@
             // rtxLogBox
             // 
             this.rtxLogBox.BackColor = System.Drawing.SystemColors.Control;
-            this.rtxLogBox.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.rtxLogBox.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.rtxLogBox.Dock = System.Windows.Forms.DockStyle.Fill;
             this.rtxLogBox.Location = new System.Drawing.Point(0, 0);
             this.rtxLogBox.Name = "rtxLogBox";
@@ -838,26 +810,24 @@
             ((System.ComponentModel.ISupportInitialize)(this.splWorkspace)).EndInit();
             this.splWorkspace.ResumeLayout(false);
             this.tlpSource.ResumeLayout(false);
-            this.tbSource.ResumeLayout(false);
-            this.tpIni.ResumeLayout(false);
-            this.tpIni.PerformLayout();
-            this.tpPlain.ResumeLayout(false);
-            this.tpPlain.PerformLayout();
+            this.tlpSource.PerformLayout();
             this.pnlSourceTools.ResumeLayout(false);
-            this.tlpResult.ResumeLayout(false);
-            this.pnlResultTools.ResumeLayout(false);
             this.tbAnalysisResult.ResumeLayout(false);
             this.tpConfig.ResumeLayout(false);
+            this.tlpConfigPage.ResumeLayout(false);
+            this.pnlConfigTools.ResumeLayout(false);
+            this.tbConfigView.ResumeLayout(false);
+            this.tpEditor.ResumeLayout(false);
             this.tlpConfigBody.ResumeLayout(false);
             this.tlpConfigBody.PerformLayout();
             this.tlpKeyProperty.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.dgvValueProperty)).EndInit();
             this.tpScript.ResumeLayout(false);
             this.tpScript.PerformLayout();
-            this.pnlScriptTools.ResumeLayout(false);
             this.tpPreview.ResumeLayout(false);
             this.tlpPreviewBody.ResumeLayout(false);
             this.pnlPreviewTools.ResumeLayout(false);
+            this.pnlExportTools.ResumeLayout(false);
             this.pnlInformation.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -882,7 +852,6 @@
         private System.Windows.Forms.Panel pnlHead;
         private System.Windows.Forms.Label lblTitle;
         private System.Windows.Forms.SplitContainer splBody;
-        private System.Windows.Forms.Panel pnlInformation;
         private System.Windows.Forms.Panel pnlExecuteZone;
         private System.Windows.Forms.ToolStripSeparator tssSubPanelMode;
         private System.Windows.Forms.ToolStripMenuItem tsmiSubPanelHidden;
@@ -893,44 +862,43 @@
         private System.Windows.Forms.SplitContainer splWorkspace;
         private System.Windows.Forms.TableLayoutPanel tlpSource;
         private System.Windows.Forms.FlowLayoutPanel pnlSourceTools;
-        private System.Windows.Forms.DataGridView dgvValueProperty;
-        private System.Windows.Forms.TableLayoutPanel tlpResult;
-        private System.Windows.Forms.FlowLayoutPanel pnlResultTools;
-        private System.Windows.Forms.Button btnGenerator;
+        private System.Windows.Forms.Button btnExport;
+        private System.Windows.Forms.ToolTip ttKeyInfo;
+        private System.Windows.Forms.ToolTip ttCopied;
+        private System.Windows.Forms.ToolStripMenuItem tsmiFile;
+        private System.Windows.Forms.ToolStripMenuItem tsmiLoadScript;
+        private System.Windows.Forms.ToolStripMenuItem tsmiSaveScript;
         private System.Windows.Forms.TabControl tbAnalysisResult;
         private System.Windows.Forms.TabPage tpConfig;
-        private System.Windows.Forms.TabPage tpPreview;
-        private System.Windows.Forms.RichTextBox rtxLogBox;
+        private System.Windows.Forms.TabControl tbConfigView;
+        private System.Windows.Forms.TabPage tpEditor;
         private System.Windows.Forms.TableLayoutPanel tlpConfigBody;
-        private System.Windows.Forms.ListBox lstKeyList;
-        private System.Windows.Forms.TextBox txtSectionName;
-        private System.Windows.Forms.TextBox txtSectionComment;
-        private System.Windows.Forms.Button btnRendering;
         private System.Windows.Forms.Label lblSection;
+        private System.Windows.Forms.TextBox txtSectionName;
         private System.Windows.Forms.Label lblNamespace;
         private System.Windows.Forms.TextBox txtNamespace;
         private System.Windows.Forms.Label lblBaseName;
         private System.Windows.Forms.TextBox txtBaseName;
         private System.Windows.Forms.Label lblComment;
+        private System.Windows.Forms.TextBox txtSectionComment;
         private System.Windows.Forms.TableLayoutPanel tlpKeyProperty;
+        private System.Windows.Forms.ListBox lstKeyList;
+        private System.Windows.Forms.DataGridView dgvValueProperty;
         private System.Windows.Forms.DataGridViewTextBoxColumn colProperty;
         private System.Windows.Forms.DataGridViewTextBoxColumn colValue;
         private System.Windows.Forms.TabPage tpScript;
-        private System.Windows.Forms.FlowLayoutPanel pnlScriptTools;
-        private System.Windows.Forms.Button btnLoadScript;
-        private System.Windows.Forms.Button btnSaveScript;
         private System.Windows.Forms.TextBox txtScript;
-        private System.Windows.Forms.ToolTip ttKeyInfo;
-        private System.Windows.Forms.ToolTip ttCopied;
-        private System.Windows.Forms.Button btnToPlain;
-        private System.Windows.Forms.TabControl tbSource;
-        private System.Windows.Forms.TabPage tpIni;
-        private System.Windows.Forms.TabPage tpPlain;
-        private System.Windows.Forms.TextBox txtPlain;
+        private System.Windows.Forms.TabPage tpPreview;
         private System.Windows.Forms.TableLayoutPanel tlpPreviewBody;
         private System.Windows.Forms.FlowLayoutPanel pnlPreviewTools;
         private System.Windows.Forms.Button btnCopy;
         private System.Windows.Forms.Panel pnlPreview;
+        private System.Windows.Forms.TableLayoutPanel tlpConfigPage;
+        private System.Windows.Forms.FlowLayoutPanel pnlConfigTools;
+        private System.Windows.Forms.Button btnUpdate;
+        private System.Windows.Forms.Panel pnlInformation;
+        private System.Windows.Forms.RichTextBox rtxLogBox;
+        private System.Windows.Forms.FlowLayoutPanel pnlExportTools;
     }
 }
 

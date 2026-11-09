@@ -22,6 +22,7 @@ namespace GroupBoxGenerator
             ReleaseDate = File.GetLastWriteTime(Assembly.GetExecutingAssembly().Location);
             SubPanelStatus = SubPanelMode.Docked;
             SubPanelLayout = Orientation.Vertical;
+            UpdateCommandState();
         }
 
         #region Framework
@@ -291,6 +292,29 @@ namespace GroupBoxGenerator
         private bool _suspendGridEvents;
 
         /// <summary>
+        /// 上一次 Analysis／Update 時 <c>txtTextContent</c> 的內容。
+        /// 目前內容與它相同，代表重新 Analysis 只會得到一樣的結果，btnAnalysis 停用。
+        /// </summary>
+        private string _analyzedText = string.Empty;
+
+        /// <summary>
+        /// 上一次 Analysis／Update 時的基準：model 反寫成的 ini 文字，以及 Namespace／BaseName。
+        /// 目前狀態與基準不同，才有 Update 的價值。
+        /// <para>
+        /// 用 <see cref="IniWriter.Write"/> 的產物當比較基準，而不是記一個「改過」的旗標：
+        /// 改回原值時按鈕會自動變回停用；且 ini 不會寫出的欄位（例如非 Enum 的 Options）
+        /// 對 Script 也沒有影響，不該讓按鈕亮起來。
+        /// </para>
+        /// </summary>
+        private string _baselineIni;
+
+        /// <summary>上一次 Analysis／Update 時的 Namespace。</summary>
+        private string _baselineNamespace;
+
+        /// <summary>上一次 Analysis／Update 時的 BaseName。</summary>
+        private string _baselineBaseName;
+
+        /// <summary>
         /// 寫一行 Log 到 <c>rtxLogBox</c>。格式為時間戳 + Tab + 內容。
         /// </summary>
         /// <param name="line">要記錄的內容。</param>
@@ -302,6 +326,52 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
+        /// 依「內容有沒有改變」更新 btnAnalysis／btnUpdate／tbAnalysisResult 的啟用狀態。
+        /// <list type="bullet">
+        /// <item><c>tbAnalysisResult</c>：有 model 或有 Script（例如只 Load Script）才啟用。</item>
+        /// <item><c>btnAnalysis</c>：<c>txtTextContent</c> 與上一次 Analysis／Update 的內容不同才啟用。</item>
+        /// <item><c>btnUpdate</c>：Config 分頁的內容與基準不同才啟用，見 <see cref="HasPendingChanges"/>。</item>
+        /// </list>
+        /// </summary>
+        private void UpdateCommandState()
+        {
+            tbAnalysisResult.Enabled = _model != null || _script != null;
+            btnAnalysis.Enabled = !string.Equals(txtTextContent.Text, _analyzedText, StringComparison.Ordinal);
+            btnUpdate.Enabled = HasPendingChanges();
+        }
+
+        /// <summary>
+        /// Config 分頁是否有尚未 Update 的修改：model 反寫的 ini 文字、Namespace、BaseName 任一與基準不同。
+        /// </summary>
+        private bool HasPendingChanges()
+        {
+            if (_model == null) return false;
+
+            return !string.Equals(IniWriter.Write(_model), _baselineIni, StringComparison.Ordinal)
+                || !string.Equals(txtNamespace.Text.Trim(), _baselineNamespace, StringComparison.Ordinal)
+                || !string.Equals(txtBaseName.Text.Trim(), _baselineBaseName, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 以目前的 <c>txtTextContent</c>、model、Namespace、BaseName 當新的比較基準。Analysis／Update 成功後呼叫。
+        /// </summary>
+        private void ResetChangeBaseline()
+        {
+            _analyzedText = txtTextContent.Text;
+            _baselineIni = _model == null ? null : IniWriter.Write(_model);
+            _baselineNamespace = txtNamespace.Text.Trim();
+            _baselineBaseName = txtBaseName.Text.Trim();
+        }
+
+        /// <summary>
+        /// <c>txtTextContent</c>／<c>txtNamespace</c>／<c>txtBaseName</c> 一改就重算按鈕狀態。
+        /// </summary>
+        private void ChangeTracking_TextChanged(object sender, EventArgs e)
+        {
+            UpdateCommandState();
+        }
+
+        /// <summary>
         /// 解析 <c>txtTextContent</c> 的 ini 文字，填滿 Config 分頁，接著自動跑一次 Rendering。
         /// <para>
         /// 自動 Rendering 刻意<b>不切分頁</b>：Analysis 的重點是讓人看 Config，
@@ -310,6 +380,14 @@ namespace GroupBoxGenerator
         /// </summary>
         private void BtnAnalysis_Click(object sender, EventArgs e)
         {
+            if (HasPendingChanges() && MessageBox.Show(this,
+                    "Config 分頁有尚未 Update 的修改，重新 Analysis 會放棄這些修改。" + Environment.NewLine + "要繼續嗎？",
+                    "Analysis", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            {
+                Log("Analysis cancelled (pending changes kept)");
+                return;
+            }
+
             txtTextContent.BackColor = SystemColors.Window;
             Log("Analysis start");
 
@@ -326,7 +404,13 @@ namespace GroupBoxGenerator
             if (model == null)
             {
                 txtTextContent.BackColor = Color.LightPink;
+                // 舊 Script 屬於上一份 ini，留著會讓 Preview／Copy／Export 對著已經不存在的內容動作。
+                SetScript(null);
+                RenderPreview();
                 Log("Analysis aborted");
+                // 同一份文字再分析一次也只會失敗，所以失敗也算「分析過」，等文字改了才再開放。
+                ResetChangeBaseline();
+                UpdateCommandState();
                 return;
             }
 
@@ -340,7 +424,9 @@ namespace GroupBoxGenerator
             if (lstKeyList.Items.Count > 0) lstKeyList.SelectedIndex = 0;
 
             Log("Analysis done");
+            ResetChangeBaseline();
             RunRendering(false);
+            UpdateCommandState();
         }
 
         /// <summary>
@@ -372,9 +458,12 @@ namespace GroupBoxGenerator
                 keyNameCell.ReadOnly = true;
                 keyNameCell.Style.BackColor = ReadOnlyBackColor;
 
-                ApplyTypeCell(key);
-                ApplyContentCell(key);
-                ApplyRowVisibility(key);
+                WithParkedCurrentCell(() =>
+                {
+                    ApplyTypeCell(key);
+                    ApplyContentCell(key);
+                    ApplyRowVisibility(key);
+                });
             }
             finally
             {
@@ -433,24 +522,42 @@ namespace GroupBoxGenerator
         /// 依 Type 隱藏用不到的列：Options 只給 Enum、Min/Max 只給數值型別。
         /// <para>
         /// 適用性判斷一律問 <see cref="KindRules"/>，與 ToPlain 的區塊取捨共用同一套規則。
+        /// 呼叫端必須包在 <see cref="WithParkedCurrentCell"/> 裡：隱藏目前 cell 所在的列會擲例外。
         /// </para>
         /// </summary>
         private void ApplyRowVisibility(KeyModel key)
         {
-            // 隱藏「目前 cell 所在的列」會讓 DataGridView 擲例外，所以先收掉編輯狀態、
-            // 再把游標挪到永遠可見的第一列。順序不能顛倒，也不該用 catch 吞掉——
-            // 吞掉的話列不會被隱藏，畫面就停在錯的型別上。
-            dgvValueProperty.EndEdit();
-            try
-            {
-                dgvValueProperty.CurrentCell = dgvValueProperty.Rows[(int)PropertyRow.KeyName].Cells[0];
+            SetRowVisible(PropertyRow.Options, KindRules.UsesOptions(key.Kind));
+            SetRowVisible(PropertyRow.Min, KindRules.UsesRange(key.Kind));
+            SetRowVisible(PropertyRow.Max, KindRules.UsesRange(key.Kind));
+        }
 
-                SetRowVisible(PropertyRow.Options, KindRules.UsesOptions(key.Kind));
-                SetRowVisible(PropertyRow.Min, KindRules.UsesRange(key.Kind));
-                SetRowVisible(PropertyRow.Max, KindRules.UsesRange(key.Kind));
+        /// <summary>
+        /// 先把游標停到永遠可見的 KeyName 標頭格，執行 <paramref name="action"/>，再把游標放回原位
+        /// （原位所在的列已被隱藏時就留在標頭格）。
+        /// <para>
+        /// 換掉 cell 物件、隱藏列，都不能碰到目前 cell，否則 DataGridView 會擲例外。
+        /// 這一步<b>不能在 <c>CellEndEdit</c>／<c>CellValueChanged</c> 裡直接做</b>：
+        /// 那時改 <c>CurrentCell</c> 會變成 <c>SetCurrentCellAddressCore</c> 的重入呼叫而擲例外。
+        /// 先前用 catch 把例外吞掉，結果列的顯示／隱藏整段沒有生效，畫面停在舊型別上；
+        /// 所以從編輯事件觸發的重建一律用 <c>BeginInvoke</c> 延到事件結束後（見 <see cref="QueueRefreshRows"/>）。
+        /// </para>
+        /// </summary>
+        private void WithParkedCurrentCell(Action action)
+        {
+            var current = dgvValueProperty.CurrentCell;
+            var rowIndex = current == null ? -1 : current.RowIndex;
+            var columnIndex = current == null ? -1 : current.ColumnIndex;
+
+            dgvValueProperty.EndEdit();
+            dgvValueProperty.CurrentCell = dgvValueProperty.Rows[(int)PropertyRow.KeyName].Cells[0];
+
+            action();
+
+            if (rowIndex >= 0 && rowIndex < dgvValueProperty.Rows.Count && dgvValueProperty.Rows[rowIndex].Visible)
+            {
+                dgvValueProperty.CurrentCell = dgvValueProperty.Rows[rowIndex].Cells[columnIndex];
             }
-            catch
-            { }
         }
 
         /// <summary>
@@ -647,7 +754,62 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 編輯完成後把值寫回 <see cref="_model"/>；改 Type 時整列重建。
+        /// 下拉 cell（Type、Enum／Bool 的 Content）一選就提交，不必等游標離開那一格。
+        /// <para>
+        /// DataGridView 預設要離開 cell 才提交值。對 Type 來說，這代表選完新型別後畫面毫無反應，
+        /// 看起來就像表格沒有跟著改。提交後會觸發 <see cref="DgvValueProperty_CellValueChanged"/>。
+        /// </para>
+        /// </summary>
+        private void DgvValueProperty_CurrentCellDirtyStateChanged(object sender, EventArgs e)
+        {
+            if (_suspendGridEvents) return;
+            if (dgvValueProperty.IsCurrentCellDirty && dgvValueProperty.CurrentCell is DataGridViewComboBoxCell)
+            {
+                dgvValueProperty.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        }
+
+        /// <summary>
+        /// 下拉 cell 的值一提交就寫回 model：Type 換型別並重建整張表，Content 直接寫回。
+        /// <para>
+        /// 放在這裡而不是 <c>CellEndEdit</c>：下拉一提交就會走到這裡，不用等離開 cell，
+        /// btnUpdate 也能立刻反映「內容變了」。
+        /// 重建本身用 <see cref="QueueRefreshRows"/> 延後執行，理由見 <see cref="WithParkedCurrentCell"/>。
+        /// </para>
+        /// </summary>
+        private void DgvValueProperty_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+        {
+            if (_suspendGridEvents || e.ColumnIndex != 1) return;
+
+            var key = SelectedKey();
+            if (key == null) return;
+
+            switch ((PropertyRow)e.RowIndex)
+            {
+                case PropertyRow.Type:
+                    var kind = ParseKind(ValueText(PropertyRow.Type), key.Kind);
+                    if (kind == key.Kind) return;
+
+                    key.Kind = kind;
+                    // 換型別等於換一組邊界慣例（Int 用 int 極值、Double 用 ±Inf），舊值留著只會誤導。
+                    key.Min = KindRules.DefaultMin(key.Kind);
+                    key.Max = KindRules.DefaultMax(key.Kind);
+                    QueueRefreshRows(key, true);
+                    break;
+
+                case PropertyRow.Content:
+                    key.Content = ValueText(PropertyRow.Content);
+                    break;
+
+                default:
+                    return;
+            }
+
+            UpdateCommandState();
+        }
+
+        /// <summary>
+        /// 編輯完成後把值寫回 <see cref="_model"/>。Type 由 <see cref="DgvValueProperty_CellValueChanged"/> 處理。
         /// </summary>
         private void DgvValueProperty_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
@@ -662,18 +824,10 @@ namespace GroupBoxGenerator
                     key.Name = ValueText(PropertyRow.Name);
                     break;
 
-                case PropertyRow.Type:
-                    key.Kind = ParseKind(ValueText(PropertyRow.Type), key.Kind);
-                    // 換型別等於換一組邊界慣例（Int 用 int 極值、Double 用 ±Inf），舊值留著只會誤導。
-                    key.Min = KindRules.DefaultMin(key.Kind);
-                    key.Max = KindRules.DefaultMax(key.Kind);
-                    RefreshRows(key, true);
-                    break;
-
                 case PropertyRow.Options:
                     key.Options = SplitOptions(ValueText(PropertyRow.Options));
                     // Content 那一格的候選來源就是這裡，改完必須重建，否則下拉會停在舊清單。
-                    RefreshRows(key, false);
+                    QueueRefreshRows(key, false);
                     break;
 
                 case PropertyRow.Min:
@@ -694,40 +848,55 @@ namespace GroupBoxGenerator
                     key.Description = ValueText(PropertyRow.Description);
                     break;
             }
+
+            UpdateCommandState();
+        }
+
+        /// <summary>
+        /// 把 <see cref="RefreshRows"/> 排到目前的 dgv 事件結束之後才執行。
+        /// </summary>
+        private void QueueRefreshRows(KeyModel key, bool typeChanged)
+        {
+            BeginInvoke(new Action(() => RefreshRows(key, typeChanged)));
         }
 
         /// <summary>
         /// 重建 Content 那一格、套用列可見性，最後重驗。填表期間關掉事件避免遞迴。
         /// </summary>
-        /// <param name="key">目前選取的 Key。</param>
-        /// <param name="refreshBounds">是否把 Min/Max 兩格的文字同步成 <paramref name="key"/> 的新值。</param>
-        private void RefreshRows(KeyModel key, bool refreshBounds)
+        /// <param name="key">排程當下選取的 Key。執行時已換成別的 Key 就不做事。</param>
+        /// <param name="typeChanged">
+        /// 是否剛換過型別。是的話把 Min/Max 兩格同步成 <paramref name="key"/> 的新值，
+        /// Bool 的 Content 也同步回 model（下拉只有 True/False，畫面與 model 不能各說各話）。
+        /// </param>
+        private void RefreshRows(KeyModel key, bool typeChanged)
         {
+            if (key != SelectedKey()) return;
+
             _suspendGridEvents = true;
             try
             {
-                if (refreshBounds)
+                WithParkedCurrentCell(() =>
                 {
-                    ValueCell(PropertyRow.Min).Value = KindRules.FormatBound(key.Min);
-                    ValueCell(PropertyRow.Max).Value = KindRules.FormatBound(key.Max);
-                }
+                    if (typeChanged)
+                    {
+                        ValueCell(PropertyRow.Min).Value = KindRules.FormatBound(key.Min);
+                        ValueCell(PropertyRow.Max).Value = KindRules.FormatBound(key.Max);
+                    }
 
-                ApplyContentCell(key);
-                ApplyRowVisibility(key);
-                RevalidateRows(key);
+                    ApplyContentCell(key);
+                    if (typeChanged && key.Kind == ValueKind.Bool) key.Content = ValueText(PropertyRow.Content);
+
+                    ApplyRowVisibility(key);
+                    RevalidateRows(key);
+                });
             }
             finally
             {
                 _suspendGridEvents = false;
             }
-        }
 
-        /// <summary>
-        /// 產生 Script，再依 Script 畫出 Preview。
-        /// </summary>
-        private void BtnRendering_Click(object sender, EventArgs e)
-        {
-            RunRendering(true);
+            // 換成 Bool 時 Content 會被同步成 True/False，model 又變了一次。
+            UpdateCommandState();
         }
 
         /// <summary>
@@ -736,20 +905,21 @@ namespace GroupBoxGenerator
         /// <param name="switchTab">
         /// 完成後是否切到 Preview 分頁。Analysis 自動觸發時為 <c>false</c>，避免打斷 Config 的檢視。
         /// </param>
-        private void RunRendering(bool switchTab)
+        /// <returns>產出新的 Script 並畫好 Preview 時為 <c>true</c>；被任何一關擋下時為 <c>false</c>，Script 維持原樣。</returns>
+        private bool RunRendering(bool switchTab)
         {
             Log("Rendering start");
 
             if (_model == null)
             {
                 Log("ERROR no section; press Analysis first");
-                return;
+                return false;
             }
 
             if (HasInvalidCell())
             {
                 Log("ERROR grid has invalid cells; fix them before rendering");
-                return;
+                return false;
             }
 
             var baseName = txtBaseName.Text.Trim();
@@ -757,7 +927,7 @@ namespace GroupBoxGenerator
             if (!NamingHelper.IsValidIdentifier(baseName))
             {
                 Log("ERROR BaseName '" + baseName + "' is not a valid identifier");
-                return;
+                return false;
             }
 
             var script = ScriptBuilder.Build(_model, ns, baseName, Font);
@@ -767,7 +937,7 @@ namespace GroupBoxGenerator
             {
                 foreach (var error in errors) Log("ERROR " + error);
                 Log("Rendering aborted");
-                return;
+                return false;
             }
 
             SetScript(script);
@@ -777,6 +947,7 @@ namespace GroupBoxGenerator
             RenderPreview();
             if (switchTab) tbAnalysisResult.SelectedTab = tpPreview;
             Log("Rendering done");
+            return true;
         }
 
         /// <summary>
@@ -797,7 +968,8 @@ namespace GroupBoxGenerator
             _script = script;
             txtScript.Text = script == null ? string.Empty : ScriptSerializer.ToJson(script);
             txtScript.Select(0, 0);
-            btnSaveScript.Enabled = script != null;
+            tsmiSaveScript.Enabled = script != null;
+            UpdateCommandState();
         }
 
         /// <summary>
@@ -814,15 +986,20 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 把 Config 分頁當下內容反寫成 ini 文字，填進 <c>txtPlain</c>。
+        /// 套用 Config 分頁的修改：重跑 Rendering，成功後把 model 反寫成 ini 文字放回 <c>txtTextContent</c>，
+        /// 並以此為新的比較基準（btnAnalysis／btnUpdate 隨之停用）。
         /// <para>
-        /// 來源是 <see cref="_model"/> 而非 Script：ToPlain 是 Analysis 的反向，
+        /// 反寫的來源是 <see cref="_model"/> 而非 Script：這是 Analysis 的反向，
         /// 且候選值的逐項說明只存在 model 裡（Script 不帶它）。
         /// </para>
+        /// <para>
+        /// <b>先 Rendering、成功才寫回</b>：Rendering 被擋下時（紅格、BaseName 非法、Script 驗證不過），
+        /// ini 文字與基準都不動，按鈕維持可用，修好再按一次即可。
+        /// </para>
         /// </summary>
-        private void BtnToPlain_Click(object sender, EventArgs e)
+        private void BtnUpdateContent_Click(object sender, EventArgs e)
         {
-            Log("ToPlain start");
+            Log("Update start");
 
             if (_model == null)
             {
@@ -832,14 +1009,21 @@ namespace GroupBoxGenerator
 
             if (HasInvalidCell())
             {
-                Log("ERROR grid has invalid cells; fix them before writing back");
+                Log("ERROR grid has invalid cells; fix them before updating");
                 return;
             }
 
-            txtPlain.Text = IniWriter.Write(_model);
-            txtPlain.Select(0, 0);
-            tbSource.SelectedTab = tpPlain;
-            Log(string.Format("ToPlain done: {0} keys", _model.Keys.Count));
+            if (!RunRendering(false))
+            {
+                Log("Update aborted");
+                return;
+            }
+
+            txtTextContent.Text = IniWriter.Write(_model);
+            txtTextContent.Select(0, 0);
+            ResetChangeBaseline();
+            UpdateCommandState();
+            Log(string.Format("Update done: {0} keys", _model.Keys.Count));
         }
 
         /// <summary>
@@ -849,7 +1033,7 @@ namespace GroupBoxGenerator
         {
             if (_script == null)
             {
-                Log("ERROR no script; press Rendering or load a script first");
+                Log("ERROR no script; press Analysis or load a script first");
                 return;
             }
 
@@ -866,14 +1050,15 @@ namespace GroupBoxGenerator
 
         /// <summary>
         /// 只讀當下 Script 產出三個 .cs 檔。不讀 dgv、不讀 ini。
+        /// 選資料夾前先用 <see cref="ConfirmExport"/> 列出會輸出哪些檔案。
         /// </summary>
-        private void BtnGenerator_Click(object sender, EventArgs e)
+        private void BtnExport_Click(object sender, EventArgs e)
         {
-            Log("Generator start (from script)");
+            Log("Export start (from script)");
 
             if (_script == null)
             {
-                Log("ERROR no script; press Rendering or load a script first");
+                Log("ERROR no script; press Analysis or load a script first");
                 return;
             }
 
@@ -881,7 +1066,13 @@ namespace GroupBoxGenerator
             if (!ScriptValidator.Validate(_script, out errors))
             {
                 foreach (var error in errors) Log("ERROR " + error);
-                Log("Generator aborted");
+                Log("Export aborted");
+                return;
+            }
+
+            if (!ConfirmExport(_script))
+            {
+                Log("Export cancelled");
                 return;
             }
 
@@ -889,7 +1080,7 @@ namespace GroupBoxGenerator
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
                 {
-                    Log("Generator cancelled");
+                    Log("Export cancelled");
                     return;
                 }
 
@@ -902,7 +1093,7 @@ namespace GroupBoxGenerator
 
                 if (!ConfirmOverwrite(dialog.DirectoryPath, files.Keys))
                 {
-                    Log("Generator cancelled (overwrite declined)");
+                    Log("Export cancelled (overwrite declined)");
                     return;
                 }
 
@@ -914,7 +1105,43 @@ namespace GroupBoxGenerator
                 }
             }
 
-            Log("Generator done");
+            Log("Export done");
+        }
+
+        /// <summary>
+        /// 選資料夾前先列出這次會輸出的三個檔案與各自的內容，讓使用者確認。
+        /// </summary>
+        /// <returns>按「確定」時為 <c>true</c>。</returns>
+        private bool ConfirmExport(GenerationScript script)
+        {
+            var presenterContent = new List<string>();
+            var enumNames = script.Fields
+                .Where(x => ScriptKind.Is(x.Kind, ScriptKind.Enum))
+                .Select(x => x.EnumTypeName)
+                .ToList();
+            if (enumNames.Count > 0) presenterContent.Add("enum " + string.Join(", ", enumNames));
+            presenterContent.Add(script.SettingClassName + "（POCO）");
+            presenterContent.Add(script.PresenterClassName);
+
+            var lines = new[]
+            {
+                "將依目前的 Script 輸出以下 3 個檔案：",
+                string.Empty,
+                "• " + CodeGenerator.ControlFileName(script),
+                "    UserControl " + script.ControlClassName + "（Update/Get 方法）",
+                "• " + CodeGenerator.DesignerFileName(script),
+                "    版面配置（InitializeComponent）",
+                "• " + CodeGenerator.PresenterFileName(script),
+                "    " + string.Join("、", presenterContent),
+                string.Empty,
+                "Namespace：" + script.Namespace,
+                "欄位數：" + script.Fields.Count,
+                string.Empty,
+                "按「確定」後選擇輸出資料夾。"
+            };
+
+            return MessageBox.Show(this, string.Join(Environment.NewLine, lines), "Export",
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK;
         }
 
         /// <summary>
@@ -934,7 +1161,7 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 從檔案載入 Script。驗證不過則保留原本的 Script。
         /// </summary>
-        private void BtnLoadScript_Click(object sender, EventArgs e)
+        private void TsmiLoadScript_Click(object sender, EventArgs e)
         {
             using (var dialog = new OpenFileDialog { Filter = ScriptSerializer.FileFilter })
             {
@@ -965,7 +1192,7 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 把當下 Script 存成檔案。
         /// </summary>
-        private void BtnSaveScript_Click(object sender, EventArgs e)
+        private void TsmiSaveScript_Click(object sender, EventArgs e)
         {
             if (_script == null) return;
 

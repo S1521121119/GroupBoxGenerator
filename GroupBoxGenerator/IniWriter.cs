@@ -36,7 +36,7 @@ namespace GroupBoxGenerator
             {
                 builder.AppendLine();
                 foreach (var line in IniCommentFormat.Emit(key)) builder.AppendLine(line);
-                builder.AppendLine(key.KeyName + "=" + (key.Content ?? string.Empty));
+                builder.AppendLine(key.KeyName + " = " + (key.Content ?? string.Empty));
             }
 
             return builder.ToString();
