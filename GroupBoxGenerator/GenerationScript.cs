@@ -12,7 +12,7 @@ namespace GroupBoxGenerator
     public class GenerationScript
     {
         /// <summary>目前唯一支援的結構版本。</summary>
-        public const int CurrentSchemaVersion = 3;
+        public const int CurrentSchemaVersion = 4;
 
         /// <summary>腳本結構版本。與 <see cref="CurrentSchemaVersion"/> 不符時載入會被擋下。</summary>
         public int SchemaVersion { get; set; }
@@ -211,6 +211,30 @@ namespace GroupBoxGenerator
 
         /// <summary>輸入控制項的絕對座標與尺寸（相對 GroupBox 內部）。</summary>
         public ScriptBounds ControlBounds { get; set; }
+
+        /// <summary>
+        /// 是否畫出 Label 與輸入控制項。為 <c>false</c> 時 Preview 不畫，產出的 Designer 兩者都設 <c>Visible = false</c>。
+        /// <para>
+        /// 只管畫面：POCO 屬性、Update/Get 方法與 Pull/Push 照樣產生，值仍然進得去、讀得出來。
+        /// 排版在產 Script 時就已跳過隱藏列（不佔位），所以這裡的座標只是佔個合法值。
+        /// </para>
+        /// </summary>
+        public bool Visible { get; set; }
+
+        /// <summary>
+        /// 輸入控制項可否修改。為 <c>false</c> 時設 <c>Enabled = false</c>；Label 不動，tooltip 才看得到。
+        /// 與 <see cref="Visible"/> 一樣只管畫面。
+        /// </summary>
+        public bool Enabled { get; set; }
+
+        /// <summary>
+        /// 建立一個可見且可修改的欄位。手改的腳本漏寫 <c>Visible</c>／<c>Enabled</c> 時以此為準。
+        /// </summary>
+        public ScriptField()
+        {
+            Visible = true;
+            Enabled = true;
+        }
     }
 
     /// <summary>

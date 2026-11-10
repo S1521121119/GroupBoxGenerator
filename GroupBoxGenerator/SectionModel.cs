@@ -73,7 +73,25 @@ namespace GroupBoxGenerator
         public string Description { get; set; }
 
         /// <summary>
-        /// 建立一個預設值為 Text 型別、int 全範圍的 <see cref="KeyModel"/>。
+        /// 是否畫出這一列（Label 與輸入控制項），對應註解結構的 <c>; Visible:</c>。
+        /// <para>
+        /// 只影響畫面：為 <c>false</c> 時 Preview 不畫、排版不佔位，產出的 Designer 設 <c>Visible = false</c>；
+        /// POCO 屬性與 Update/Get 方法照樣產生。
+        /// </para>
+        /// </summary>
+        public bool Visible { get; set; }
+
+        /// <summary>
+        /// 輸入控制項可否修改，對應註解結構的 <c>; Enable:</c>。
+        /// <para>
+        /// 只影響畫面：為 <c>false</c> 時控制項設 <c>Enabled = false</c>（Label 不動，tooltip 才看得到）；
+        /// POCO 屬性與 Update/Get 方法照樣產生。
+        /// </para>
+        /// </summary>
+        public bool Enabled { get; set; }
+
+        /// <summary>
+        /// 建立一個預設值為 Text 型別、int 全範圍、可見且可修改的 <see cref="KeyModel"/>。
         /// </summary>
         public KeyModel()
         {
@@ -87,6 +105,8 @@ namespace GroupBoxGenerator
             RawValue = string.Empty;
             Content = string.Empty;
             Description = string.Empty;
+            Visible = true;
+            Enabled = true;
         }
     }
 

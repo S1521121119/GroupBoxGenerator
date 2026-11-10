@@ -58,7 +58,10 @@ namespace GroupBoxGenerator
             "Location",
             "Size",
             // Anchor 必須排在 Location/Size 之後，先有邊界才算得出錨點距離。
-            "Anchor"
+            "Anchor",
+            // 設計工具會遮蔽（shadow）這兩個屬性：畫面上照樣顯示、可點，但序列化時寫出設定的值。
+            "Enabled",
+            "Visible"
         };
 
         /// <summary>

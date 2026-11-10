@@ -24,7 +24,7 @@ namespace GroupBoxGenerator
         /// <para>
         /// 刻意不含 <c>0</c> / <c>1</c>：推斷順序是 Bool 先於 Int，若把 0/1 算進來，
         /// 像 <c>hostCallLogLevel=0</c> 這種等級值就永遠推不出 Int，Min/Max 也就沒有用武之地。
-        /// 真的要 Bool 的話在 dgv 手動改 Type 即可。
+        /// 真的要 Bool 的話在屬性表手動改 Type 即可。
         /// </para>
         /// </summary>
         private static readonly string[] BoolLiterals = { "true", "false", "yes", "no" };

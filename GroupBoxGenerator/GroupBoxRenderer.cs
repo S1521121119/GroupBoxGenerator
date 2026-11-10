@@ -34,10 +34,18 @@ namespace GroupBoxGenerator
                 Size = new Size(layout.GroupBoxWidth, layout.GroupBoxHeight)
             };
 
+            // 隱藏列照樣建、照樣加進去，只是 Visible = false：Copy 以這棵樹當範本，
+            // 產出的 Designer 也保留這兩個控制項，三邊要一致。
             foreach (var field in script.Fields)
             {
-                groupBox.Controls.Add(BuildLabel(field, toolTip));
-                groupBox.Controls.Add(BuildControl(field));
+                var label = BuildLabel(field, toolTip);
+                var control = BuildControl(field);
+                label.Visible = field.Visible;
+                control.Visible = field.Visible;
+                control.Enabled = field.Enabled;
+
+                groupBox.Controls.Add(label);
+                groupBox.Controls.Add(control);
             }
 
             return groupBox;

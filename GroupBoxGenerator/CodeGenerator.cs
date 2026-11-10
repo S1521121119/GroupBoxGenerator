@@ -252,10 +252,15 @@ namespace GroupBoxGenerator
             builder.AppendLine("            this." + field.LabelName + ".TabIndex = " + tabIndex + ";");
             builder.AppendLine("            this." + field.LabelName + ".Text = " + Literal(field.LabelText) + ";");
             builder.AppendLine("            this." + field.LabelName + ".TextAlign = System.Drawing.ContentAlignment.MiddleRight;");
+            if (!field.Visible) builder.AppendLine("            this." + field.LabelName + ".Visible = false;");
         }
 
         /// <summary>
         /// 產出單一輸入控制項的 Designer 片段。
+        /// <para>
+        /// <c>Enabled</c>／<c>Visible</c> 只在 <c>false</c> 時輸出，與 Visual Studio 只序列化非預設值的行為一致。
+        /// 控制項本身一律產生：Update/Get 方法要靠它存取值。
+        /// </para>
         /// </summary>
         private static void AppendControlDesigner(StringBuilder builder, ScriptField field, int tabIndex)
         {
@@ -284,6 +289,8 @@ namespace GroupBoxGenerator
                 builder.AppendLine("            this." + name + ".Checked = " + BoolLiteral(field.Content) + ";");
                 builder.AppendLine("            this." + name + ".CheckState = System.Windows.Forms.CheckState." + (ParseBool(field.Content) ? "Checked" : "Unchecked") + ";");
             }
+
+            if (!field.Enabled) builder.AppendLine("            this." + name + ".Enabled = false;");
 
             builder.AppendLine("            this." + name + ".Location = new System.Drawing.Point(" + field.ControlBounds.X + ", " + field.ControlBounds.Y + ");");
 
@@ -319,6 +326,8 @@ namespace GroupBoxGenerator
             {
                 builder.AppendLine("            this." + name + ".Text = " + Literal(field.Content) + ";");
             }
+
+            if (!field.Visible) builder.AppendLine("            this." + name + ".Visible = false;");
         }
 
         /// <summary>

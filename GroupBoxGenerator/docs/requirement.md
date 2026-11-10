@@ -1,15 +1,7 @@
 # GroupBoxGenerator 規格書
 
-> 本檔為定案規格。實作步驟與驗證方式見 [implementation-plan.md](implementation-plan.md)。
+> 本檔描述功能規格。實作方式與驗證方式見 [implementation-plan.md](implementation-plan.md)。
 > 新開對話時，請先讀這兩份檔案再動工。
->
-> 定案日期：2026-08-21
-> 修訂：2026-08-21 — 於 Rendering 與 Generator 之間插入 **Script 中間層**（第 4 節）。
-> 修訂：2026-08-24 — 加入 **ini 註解結構**與 ToPlain 反寫（第 1、9 節）、**Double 型別**（第 2 節）、Type 切換改為顯示／隱藏（第 3 節）、Analysis 自動 Rendering（第 1 節）、**Copy 到設計工具**（第 10 節）。
-> 修訂：2026-08-28 — 輸入控制項 **Anchor**、產出的 GroupBox `Dock = Fill`（第 5、6、10 節）；選資料夾改用 Vista 風格的 `FolderSelectDialog`（第 6 節）。
-> 修訂：2026-11-09 — **UI 重排**：拿掉 Rendering 按鈕（只由 Analysis 自動觸發）、Generator 改名 **Export** 並移到 Preview 分頁、**Export 前先跳確認視窗**列出輸出內容、Load／Save Script 移到 **File 選單**、Script 分頁併入 Config 分頁（第 1、4.3、5、6、7、8 節）；**Type 切換立即生效**（第 3 節）；以 Costura 打包成**單一 exe**（第 0 節）。
-> 修訂：2026-11-09（二）— ToPlain 改為 **Update**：反寫回 `txtTextContent` 並重跑 Rendering，拿掉 `Plain` 分頁（第 9 節）；
-> btnAnalysis／btnUpdate／tbAnalysisResult **依內容有沒有改變決定啟用**（第 11 節）；四個 VS 預設名改名（第 8 節）。
 
 ---
 
@@ -25,7 +17,7 @@ Copy 到設計工具需參考 `System.Design`（`DesignSurface` 與 `CodeDomComp
 
 發佈形式為**單一 exe**：`Costura.Fody 6.2.0`（搭配 `Fody 6.9.3`，`FodyWeavers.xml` 只開 `<Costura />`）在建置時把
 `INIFileParser.dll`、`Newtonsoft.Json.dll` 內嵌進 `GroupBoxGenerator.exe`。csproj 另設
-`AllowedReferenceRelatedFileExtensions = .pdb`，參考組件的 XML 文件檔不再複製到輸出目錄。
+`AllowedReferenceRelatedFileExtensions = .pdb`，參考組件的 XML 文件檔不複製到輸出目錄。
 
 已驗證可用 API：
 
@@ -37,24 +29,24 @@ Copy 到設計工具需參考 `System.Design`（`DesignSurface` 與 `CodeDomComp
 ## 管線總覽
 
 ```
-ini text (txtTextContent) ──Analysis──▶ Config 分頁 (dgv) ──Rendering（自動）──▶ Script (JSON) ──┬──Export──▶ 三個 .cs
+ini text (txtTextContent) ──Analysis──▶ Config 分頁 ────────Rendering（自動）──▶ Script (JSON) ──┬──Export──▶ 三個 .cs
           ▲                                     │                                               ├──Copy────▶ 剪貼簿（貼進 VS 設計工具）
           └──────────── Update（反寫）─────────┘                         File ▸ Load ──┘└──────────▶ Preview 分頁
 ```
 
 - **Analysis**：ini 文字 → Config 分頁（Section／Key 清單／屬性表），接著**自動跑一次 Rendering**。
-- **Update**：Config 分頁當下內容 → 重跑 Rendering → 成功後反寫成 ini 文字（帶結構化註解）放回 `txtTextContent`。Analysis 的反向（舊稱 ToPlain）。
+- **Update**：Config 分頁當下內容 → 重跑 Rendering → 成功後反寫成 ini 文字（帶結構化註解）放回 `txtTextContent`。Analysis 的反向。
 - **Rendering**：Config 分頁當下內容 → **Script**，再由 Script 畫出 Preview。**沒有獨立按鈕**，由 Analysis 與 Update 觸發。
-- **Export**：**只讀 Script** → 三個 .cs 檔（舊稱 Generator）。
+- **Export**：**只讀 Script** → 三個 .cs 檔。
 - **Copy**：**只讀 Script** → 剪貼簿，可直接貼進 Visual Studio 的 WinForms 設計工具畫面。
 
-Analysis 與 Update 兩顆按鈕**只在「按下去會得到不同結果」時才可用**，規則見第 11 節。
+Analysis 與 Update 兩顆按鈕**依內容有沒有改變決定是否可用**，規則見第 11 節。
 
 Script 是**自足**的：所有識別字、座標、尺寸、enum 成員名在產生 Script 時就已推導完畢並寫死在裡面。因此手上只要有一份 Script 檔就能產碼，不需要原始 ini、不需要 Config 分頁狀態。使用者可以存檔、用任意文字編輯器手改、再載回來產碼。
 
 ## 輸入
 
-`txtTextContent` 放入 ini 的 Section（目前先只支援一個 Section）。例如：
+`txtTextContent` 放入 ini 的 Section（只支援一個 Section）。例如：
 
 ```ini
 [General]
@@ -68,19 +60,25 @@ hostCallLogLevel=0
 
 ## 1. Analysis（btnAnalysis）
 
-1. 清空 `txtSectionName` / `txtSectionComment` / `lstKeyList` / `dgvValueProperty`。
+1. 先放掉上一份 model（`_model = null`），再清空 `txtSectionName` / `txtSectionComment` / `lstKeyList` / 屬性表（`ClearPropertyEditors`）。
+   順序有意義：`txtSectionComment` 一改就會寫回 model，先放掉才不會把空字串寫進上一份 model。
 2. `IniDataParser.Parse(txtTextContent.Text)` 解析（`ThrowExceptionsOnError = false`、`SkipInvalidLines = true`，解析錯誤逐條寫 Log）。
 3. **只取第一個 Section**；其餘逐條 `WARN ignored section: {name}`，不擋流程。
-4. `txtSectionName` ← SectionName；`txtSectionComment` ← Section 註解（`Comments`，去掉 `;` 前綴，唯讀）。
-5. `lstKeyList` ← Key 清單。選取項目 → 刷新 `dgvValueProperty`。
+4. `txtSectionName` ← SectionName；`txtSectionComment` ← Section 註解（`Comments`，去掉 `;` 前綴）。
+5. `lstKeyList` ← Key 清單。選取項目 → 刷新屬性表（第 3 節）。
 6. 完成後**自動跑一次 Rendering**（`RunRendering(false)`），但**留在 Config 分頁**不切走。
+7. **btnUpdate 隨即可用**，直到第一次 Update 成功為止（第 11 節）——剛分析完的 ini 不必改任何東西，就能直接 Update 成標準的註解結構。
 
-> Analysis 的重點仍是讓人檢視 Config，所以刻意不跳去 Preview；要看畫面就自己切到 Preview 分頁。
+> Analysis 的重點是讓人檢視 Config，所以不跳去 Preview；要看畫面就自己切到 Preview 分頁。
+
+**Section 註解可編輯**：`txtSectionComment`（多行）一改就寫回 `SectionModel.Comment`。Update 時由 `IniWriter` 逐行寫在 `[Name]` 之前，
+也會帶進 Script 的 `SectionComment`；因為它會改變反寫的 ini 文字，`HasPendingChanges` 自然看得到，btnUpdate 隨之亮起。
+`txtSectionName` 維持唯讀。
 
 解析不出任何 Section 時（`IniAnalyzer.Parse` 回傳 `null`），`txtTextContent` 底色轉 `LightPink` 並 Log `Analysis aborted`；
 下一次按 Analysis 會先把底色還原成 `Window`。
 
-失敗時**一併清掉 Script**（`txtScript` 清空、Preview 清空、Save Script 置灰）。舊 Script 屬於上一份 ini，
+失敗時**一併清掉 Script**（`txtScript` 清空、Preview 清空、Save Script 置灰）。既有的 Script 屬於上一份 ini，
 留著會讓 Preview／Copy／Export 對著已經不存在的內容動作。結果 `_model` 與 `_script` 都是 `null`，`tbAnalysisResult` 隨之停用。
 
 **Config 分頁有尚未 Update 的修改時**（第 11 節的 `HasPendingChanges`），按 Analysis 會先跳 `MessageBox`（YesNo、警告圖示）：
@@ -88,7 +86,7 @@ hostCallLogLevel=0
 
 ### 註解的兩條解析路徑
 
-Key 註解先試**結構化格式**（見下一節）；認不出來才走原本那條路——整段註解當說明、`{a|b|c}` regex 抓候選、其餘靠值推斷。
+Key 註解先試**結構化格式**（見下一節）；認不出來才走無結構的路徑——整段註解當說明、`{a|b|c}` regex 抓候選、其餘靠值推斷。
 
 兩條路的差別只在資訊量：結構化註解連 `Type`、`Min`、`Max`、顯示名、候選值逐項說明都寫死在裡面，
 所以 `ini → Analysis → Update → ini` 是**穩定**的——手動改過的型別不會在下一次 Analysis 被值推斷蓋掉。
@@ -119,13 +117,16 @@ Voltage_PA_min=3.14
 | `Type` | `Text` / `Int` / `Double` / `Bool` / `Enum` | 一律輸出 |
 | `Option` | `{a\|b\|c}` 候選清單，子項 `x: 說明` 逐一對應 | 只在 `Type=Enum` |
 | `Min` / `Max` | 數值邊界 | 只在 `Type` 為 `Int`／`Double`，**且不等於該型別的無界慣例值** |
+| `Visible` | 畫不畫這一列，`True`／`False` | 只在 `False`（輸出 `; Visible: False`） |
+| `Enable` | 輸入控制項可否修改，`True`／`False` | 只在 `False`（輸出 `; Enable: False`） |
 
 無界慣例值：`Int` 是 `int.MinValue` / `int.MaxValue`，`Double` 是 `-Inf` / `Inf`。
 
 **解析規則**
 
-- 判定為結構化的條件：去掉 `;` 後的**第一行非空行**是 `Name:`。不符就整段走舊路徑。
-- 標頭 = 六個關鍵字之一接冒號（忽略大小寫）；其餘行都算上一個標頭的續行。
+- 判定為結構化的條件：去掉 `;` 後的**第一行非空行**是 `Name:`。不符就整段走無結構的路徑。
+- 標頭 = 八個關鍵字之一接冒號（忽略大小寫）；其餘行都算上一個標頭的續行。
+- `Visible:`／`Enable:` 取第一行以 bool 解析（true/false/yes/no/1/0），讀不出來＝沒寫，維持預設 `True`。
 - `Type:` 認不得的字樣 → 該 Key 退回值推斷，不擋流程。
 - 只有實際寫出來的區塊會被採用；沒寫的 `Min`/`Max` 各自套該型別的無界慣例值。
 
@@ -147,13 +148,13 @@ Voltage_PA_min=3.14
 | Text | fallback | TextBox | `txt` | `string` |
 
 > **Double 排在 Int 之後**：`3` 兩者都認得，先到先贏才不會把整數欄位變成帶小數的框。
-> 反過來要把 `3` 當成 Double，在 dgv 手動改 Type 即可。
+> 反過來要把 `3` 當成 Double，在屬性表手動改 Type 即可。
 
 ### Double 的細節
 
 - **小數位數**由值的字面值推：`3.14` → 2 位，沒有小數點 → 1 位（給 0 位等於退化成整數框），上限 6 位。
   算出來寫進 Script 的 `DecimalPlaces`，同時決定 NumericUpDown 的 `Increment`（2 位 → `0.01`）。
-- 控制項仍是 `NumericUpDown`，但它的 `Value` 是 `decimal`，所以產出的碼要顯式轉換：
+- 控制項與 Int 同樣是 `NumericUpDown`，但它的 `Value` 是 `decimal`，所以產出的碼要顯式轉換：
   `nudX.Value = (decimal)value` 與 `(double)nudX.Value`。
 - **無界不能寫 `±Infinity`**：`decimal` 沒有無限大，JSON 也沒有 Infinity 字面值。
   Script 裡寫 `null`，Preview 與 Designer 各自退回一個安全的極值（`1e15`，而不是 `decimal.MaxValue`
@@ -161,36 +162,43 @@ Voltage_PA_min=3.14
 
 > **`0` / `1` 不算 Bool**：推斷順序是 Bool 先於 Int，若把 `0`/`1` 列進 Bool 候選，
 > 像 `hostCallLogLevel=0` 這種等級值就永遠推不出 Int，第 3 節的 Min/Max 兩列也就沒有用武之地。
-> 代價是 `enableTrace=0` 會被推成 Int，需要在 dgv 手動改 Type——這條路是通的，反過來則不通。
+> 代價是 `enableTrace=0` 會被推成 Int，需要在屬性表手動改 Type——這條路是通的，反過來則不通。
 
 ### Enum 候選值來源（兩條路都保留）
 
 - regex 掃 Key 註解抓 `{...|...|...}`，忽略大括號內外的空白與其他文字。
   `; 連線型態 { mock | real |sim } 預設 mock` → 候選 `mock`/`real`/`sim`，Comment 顯示 `連線型態 預設 mock`。
-- 抓到的候選填進 dgv `Options` 列作為預設，使用者可手動增刪改。
+- 抓到的候選填進屬性表的 `Options` 欄作為預設，使用者可手動增刪改。
 
-**Rendering 以 dgv 當下內容為準**，不回頭讀 ini。改 ini 後重按 Analysis 等同重載預設值。
+**Rendering 以屬性表當下內容為準**，不回頭讀 ini。改 ini 後重按 Analysis 等同重載預設值。
 
 ---
 
-## 3. dgvValueProperty：屬性表（2 欄 `Property` / `Value`）
+## 3. 屬性表（`pnlValueProperty`：`[Label] [編輯控制項]` 逐列排列）
 
-列順序與 ini 註解結構的區塊順序一致：
+一列一個屬性，左邊 Label、右邊依值的型別選編輯控制項。列順序與 ini 註解結構的區塊順序一致：
 
-| Property | 可編輯 | 說明 |
+| 屬性 | 編輯控制項 | 說明 |
 |---|---|---|
-| KeyName | 唯讀 | ini 原始 key |
-| Name | 文字 | Label 顯示名，對應 `; Name:`。預設為 KeyName 拆詞的結果 |
-| Type | ComboBox cell | Text / Int / Double / Bool / Enum |
-| Options | 逗號候選清單 | 非 Enum 時**隱藏** |
-| Min | 文字 | 非數值型別時**隱藏**。可填 `-Inf` |
-| Max | 文字 | 非數值型別時**隱藏**。可填 `Inf` |
-| Content | 依 Type | Enum **且 Options 非空**→ComboBox cell／Bool→ComboBox cell（True/False）／其餘→文字 |
-| Description | 文字 | 對應 `; Description:`，可多行 |
+| KeyName | `txtPropKeyName`：TextBox（唯讀，Tab 跳過） | ini 原始 key |
+| Name | `txtPropName`：TextBox | Label 顯示名，對應 `; Name:`。預設為 KeyName 拆詞的結果 |
+| Type | `cboPropType`：ComboBox（`DropDownList`） | Text / Int / Double / Bool / Enum |
+| Options | `txtPropOptions`：TextBox（逗號分隔） | 非 Enum 時**隱藏** |
+| Min | `txtPropMin`：TextBox | 非數值型別時**隱藏**。可填 `-Inf` |
+| Max | `txtPropMax`：TextBox | 非數值型別時**隱藏**。可填 `Inf` |
+| Content | 依 Type 切換 | Enum **且 Options 非空**→`cboPropContent`（ComboBox）／Bool→`chkPropContent`（CheckBox）／其餘（Text、Int、Double）→`txtPropContent`（TextBox） |
+| Description | `txtPropDescription`：多行 TextBox | 對應 `; Description:`，可多行。高度為單行的 3 倍（66px），帶垂直捲軸；Enter 換行，Tab 照樣跳下一欄 |
+| Visible | `chkPropVisible`：CheckBox | 對應 `; Visible:`，預設 True。False → 該列不畫、不佔位 |
+| Enable | `chkPropEnable`：CheckBox | 對應 `; Enable:`，預設 True。False → 輸入控制項停用 |
+
+選控制項的原則：**數值（Int／Double）與文字用 TextBox，列舉用 ComboBox，布林用 CheckBox**。
+
+**Visible／Enable 只管畫面**：不論設成什麼，Export 的 POCO 屬性、Update/Get 方法、Presenter 的 Pull/Push 都照樣產生，
+隱藏或停用的欄位值仍然進得去、讀得出來。兩列一律顯示、不驗證，一勾就寫回 model。
 
 **用不到的列直接隱藏，不置灰**——置灰只是說「不能改」，隱藏才說得清「這個型別根本沒有這個概念」。
 
-適用性判斷集中在 `KindRules` 一處，與第 9 節 Update 反寫的區塊取捨、以及範圍驗證共用同一套規則：
+適用性判斷集中在 `KindRules` 一處（`MainForm.RowApplies` 轉問它），與第 9 節 Update 反寫的區塊取捨、以及範圍驗證共用同一套規則：
 
 | 欄位 | Text | Int | Double | Bool | Enum |
 |---|---|---|---|---|---|
@@ -198,62 +206,87 @@ Voltage_PA_min=3.14
 | Min / Max | – | ✓ | ✓ | – | – |
 
 切換 Type 時 `Min`/`Max` 會**重設為新型別的無界慣例值**（Int → int 極值、Double → `±Inf`）；
-舊型別留下來的邊界對新型別沒有意義，留著只會誤導。
+前一個型別留下來的邊界對新型別沒有意義，留著只會誤導。
+
+### 版面
+
+- `pnlValueProperty`（`AutoScroll`）放在 `tlpKeyProperty` 右欄，裡面是 `tlpValueProperty`（`Dock = Top`、`AutoSize`）：
+  兩欄，Label 欄 `AutoSize`、編輯欄 `Percent 100`；十列的 `RowStyle` 全是 `AutoSize`。
+  內容比可視區高時出現垂直捲軸；Tab 到看不見的欄位會自動捲過去。
+- Label `Anchor = Left`（與同列控制項垂直置中）；Description 的 Label 改 `Top | Left` 靠上，對齊多行框的第一行。
+- 編輯控制項 `Anchor = Left | Right`，隨面板寬度伸縮；CheckBox 只 `Anchor = Left`。
+- **隱藏一列**＝把該列的 Label 與編輯控制項一起設 `Visible = false`（對照表 `_rowControls`）。列是 `AutoSize`，高度自動歸零，Tab 也會跳過。
+- **Content 的三種控制項**放在同一格的 `pnlPropContent` 裡（皆 `Dock = Fill`），一次只顯示一個（`ShowContentEditor`）。
+- Tab 順序：`lstKeyList` → 屬性表各欄由上而下。
+- 沒有選取 Key 時清空所有欄位，整個面板停用（`pnlValueProperty.Enabled = false`）。
+
+> 每個欄位都是獨立的控制項，Tab 直接跳到下一個欄位，輸入完一欄就能接著輸入下一欄。
+
+### 寫回時機
+
+每個控制項**一改就寫回 `KeyModel`**，不等離開欄位，btnUpdate 也立刻反映「內容變了」：
+
+| 控制項 | 事件 | 寫回 |
+|---|---|---|
+| TextBox（Name／Options／Min／Max／Content／Description） | `TextChanged` | 對應欄位；Min/Max 解析不了時寫回該型別的無界慣例值（紅底照樣擋住 Rendering） |
+| `cboPropType` | `SelectedIndexChanged` | 換型別並重建，見下一小節 |
+| `cboPropContent` | `SelectedIndexChanged` | `Content` |
+| CheckBox（Content／Visible／Enable） | `CheckedChanged` | Bool 的 `Content` 寫 `True`／`False`；`Visible`／`Enabled` |
+
+程式自己填表時（切換 Key、重建）以 `_suspendEditorEvents` 暫停這些事件，避免把填表當成使用者修改。
+
+Options 一改就重建 Content（`RefreshRows(key, false)`）：Content 下拉的候選來源就是 Options，不重建下拉會停在修改前的清單。
 
 ### Type 切換立即生效
 
-Type 下拉**一選就生效**，不必等游標離開那一格。生效時依序做：
+Type 下拉**一選就生效**（`SelectedIndexChanged`），依序做：
 
-1. 寫回 `KeyModel.Kind`，`Min`/`Max` 重設為新型別的無界慣例值（同步更新那兩格的文字）。
-2. 重建 Content 那一格（文字框／下拉，規則見上表）。改成 Bool 時，Content 同步成下拉顯示的 `True`/`False`——
+1. 寫回 `KeyModel.Kind`，`Min`/`Max` 重設為新型別的無界慣例值（同步更新那兩欄的文字）。
+2. 切換 Content 的編輯控制項（TextBox／ComboBox／CheckBox，規則見上表）。改成 Bool 時，Content 同步成勾選框顯示的 `True`/`False`——
    畫面與 model 不能各說各話。
 3. 依新型別顯示／隱藏 Options、Min、Max 三列。
-4. 重驗整組可見的列。
-
-完成後游標回到原本那一格（Type 那一列永遠可見，所以就是停在 Type 上）。
-
-實作上有兩個關鍵：
-
-- **下拉一選就提交**：`CurrentCellDirtyStateChanged` 遇到下拉 cell 就 `CommitEdit`，提交後由 `CellValueChanged` 接手。
-  DataGridView 預設要離開 cell 才提交，選完新型別畫面毫無反應，看起來就像表格沒跟著改。
-- **重建延到事件結束之後**（`BeginInvoke`）：換掉 cell 物件、隱藏列都不能碰到目前 cell，得先把游標挪開；
-  但在 `CellEndEdit`／`CellValueChanged` 裡改 `CurrentCell` 是 `SetCurrentCellAddressCore` 的重入呼叫，會擲例外。
-
-> 這一條也是踩過才知道的。舊版在 `CellEndEdit` 裡直接挪游標，再用 `catch` 把例外吞掉，
-> 結果列的顯示／隱藏整段沒有生效：Type 改成 Enum 了，畫面上卻還是 Min/Max、沒有 Options。
-> Options 編輯完之後重建 Content 那一格也走同一條延後的路徑。
+4. 重驗整組適用的欄位。
 
 範例（Type = Enum 時，Min/Max 兩列不存在於畫面上）：
 
 ```
-| Property    | Value          |
-|-------------|----------------|
-| KeyName     | type    (唯讀) |
-| Name        | Type           |
-| Type        | Enum      (v)  |
-| Options     | mock,real,sim  |
-| Content     | mock      (v)  |
-| Description | 連線型態 預設 mock |
+KeyName     [type            ]   ← 唯讀
+Name        [Type            ]
+Type        [Enum          v ]
+Options     [mock,real,sim   ]
+Content     [mock          v ]
+Description [連線型態 預設 mock]
+            [                ]
+            [                ]
+Visible     [x]
+Enable      [x]
 ```
 
 ### 驗證
 
-**`CellValidating` 即時驗**，不合法的 cell 轉紅底 + 設 `ErrorText`（hover 可看訊息），同時 Log 一筆。Update 時若仍有紅格則擋下。
+**每次修改即時驗**：解析不了或不合法的欄位底色轉 **`LightPink`**，滑鼠停在欄位上會以 tooltip（`ttKeyInfo`）顯示錯誤訊息。
+錯誤記在 `_fieldErrors`。**離開該欄位（`Leave`）時若仍不合法，Log 一筆**——放在離開而不是 `TextChanged`，
+逐字輸入的中間狀態（例如只打了一個負號）才不會洗版。
 
-**但不設 `e.Cancel`**——只標紅，不擋人離開那一格。
+**切換 Key 時也立即驗一次**，從 ini 讀進來就不合法的值一選到就看得到紅底，不必等編輯過。
 
-> 這一條是踩過才知道的。擋下離開編輯看似嚴謹，實際上會把人鎖死在格子裡：
-> 這些欄位彼此牽連，有些格子的問題根本不在它自己身上。
+Rendering／Update 時若仍有紅底欄位，**逐一 Log 錯誤後擋下**（`LogFieldErrors`）。
+
+**但不擋輸入、也不擋游標離開**——只標紅，人可以自由移動。
+
+> 擋下離開編輯看似嚴謹，實際上會把人鎖死在欄位裡：
+> 這些欄位彼此牽連，有些欄位的問題根本不在它自己身上。
 > 把 Type 從 Text 改成 Enum 的當下，Content 必然驗不過（還沒有任何候選值），
-> 而要修好它得先去填 Options——偏偏 `Cancel` 讓游標離不開 Content，就再也動不了。
-> 真正的關卡放在 Update 的「還有紅格就擋下」，以及產碼前的 Script 驗證。
+> 而要修好它得先去填 Options——如果游標離不開 Content，就再也動不了。
+> 真正的關卡放在 Rendering／Update 的「還有紅底就擋下」，以及產碼前的 Script 驗證。
 
 同理，**Type 改成 Enum 而 Options 還空著時，Content 給的是文字框而不是空下拉**。
-空下拉選不到東西、又會把原本的值清掉，等於是條死路；文字框至少留著原值，
+空下拉選不到東西、原本的值也看不到，等於是條死路；文字框至少留著原值，
 等 Options 填好再自動換成下拉，原值若在候選清單裡就直接接回去。
 
-欄位之間會互相影響，所以**改完 Type／Options／Min／Max 都要重驗整組可見的列**，
-不能只驗剛編輯完的那一格，否則紅底會停在過期的狀態（例如 Options 填好了，Content 卻還紅著）。
+欄位之間會互相影響，所以**任何一欄改動後都重驗整組（Options／Min／Max／Content）**，
+不能只驗剛編輯的那一欄，否則紅底會停在過期的狀態（例如 Options 填好了，Content 卻還紅著）。
+Content 的三種控制項一起標記，換型別後紅底才不會留在看不見的那一個上。
 
 驗證項目：
 
@@ -261,11 +294,11 @@ Type 下拉**一選就生效**，不必等游標離開那一格。生效時依�
 - Min > Max
 - Min/Max 非合法數值（`-Inf` / `Inf` 算合法）
 - Type=Enum 時 Content 不在 Options 清單中
-- Content 無法轉成 Type 對應型別，或落在 Min/Max 之外
+- Content 無法轉成 Type 對應型別（Int／Double 解析失敗），或落在 Min/Max 之外
 
-隱藏的列**不列入**檢查——看不見的紅格擋住 Rendering 只會讓人一頭霧水。
+不適用目前型別的欄位（隱藏的列）**不列入**檢查，隱藏時順手清掉標記——看不見的紅底擋住 Rendering 只會讓人一頭霧水。
 
-> Export 不看 dgv，因此這組驗證只在 Rendering 這一關把守；Script 自己另有一組驗證，見第 4.4 節。
+> Export 不看屬性表，因此這組驗證只在 Rendering 這一關把守；Script 自己另有一組驗證，見第 4.4 節。
 
 ---
 
@@ -287,7 +320,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 
 ```json
 {
-  "SchemaVersion": 3,
+  "SchemaVersion": 4,
   "Namespace": "CustomSetting",
   "BaseName": "General",
   "SectionName": "General",
@@ -325,7 +358,9 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "EnumTypeName": null,
       "Options": null,
       "LabelBounds": { "X": 10, "Y": 16, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 18, "Width": 160, "Height": 22 }
+      "ControlBounds": { "X": 127, "Y": 18, "Width": 160, "Height": 22 },
+      "Visible": true,
+      "Enabled": true
     },
     {
       "KeyName": "type",
@@ -346,7 +381,9 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
         { "Value": "sim",  "Member": "Sim"  }
       ],
       "LabelBounds": { "X": 10, "Y": 71, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 74, "Width": 160, "Height": 20 }
+      "ControlBounds": { "X": 127, "Y": 74, "Width": 160, "Height": 20 },
+      "Visible": true,
+      "Enabled": true
     },
     {
       "KeyName": "hostCallLogLevel",
@@ -363,7 +400,9 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "EnumTypeName": null,
       "Options": null,
       "LabelBounds": { "X": 10, "Y": 100, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 102, "Width": 160, "Height": 22 }
+      "ControlBounds": { "X": 127, "Y": 102, "Width": 160, "Height": 22 },
+      "Visible": true,
+      "Enabled": true
     },
     {
       "KeyName": "Voltage_PA_min",
@@ -380,7 +419,9 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "EnumTypeName": null,
       "Options": null,
       "LabelBounds": { "X": 10, "Y": 129, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 131, "Width": 160, "Height": 22 }
+      "ControlBounds": { "X": 127, "Y": 131, "Width": 160, "Height": 22 },
+      "Visible": true,
+      "Enabled": true
     }
   ]
 }
@@ -390,7 +431,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 
 | 欄位 | 說明 |
 |---|---|
-| `SchemaVersion` | 目前固定 `3`。載入時不符即擋下並 Log ERROR |
+| `SchemaVersion` | 固定 `4`。載入時不符即擋下並 Log ERROR |
 | `Namespace` / `BaseName` | 來自 Config 分頁 |
 | `SectionName` / `SectionComment` | 只用於 GroupBox 文字與產碼註解 |
 | `ControlClassName` / `PresenterClassName` / `SettingClassName` | 已推導完的類別名。**改這裡就等於改產出的類別名**，Export 不會從 `BaseName` 重推 |
@@ -404,6 +445,11 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 | `Fields[].DecimalPlaces` | 僅 Double 用，其餘為 `0`。同時決定 NumericUpDown 的 `Increment` |
 | `Fields[].Description` | 說明文字，來自註解結構的 `Description` 區塊，用於 tooltip 第二行與 POCO 屬性的 XML 註解 |
 | `Fields[].*Bounds` | 絕對座標（相對 GroupBox 內部），Preview 與 Designer 都直接吃這組數字。`ControlBounds.Height` 是該控制項的**自然高度**，不是固定列高 |
+| `Fields[].Visible` | `false` → Preview 不畫 Label 與控制項；Designer 兩者都輸出 `Visible = false`。排版在產 Script 時已跳過隱藏列（不佔位、Label 寬不計入），隱藏列的 `*Bounds` 只是佔位用的合法值 |
+| `Fields[].Enabled` | `false` → 輸入控制項 `Enabled = false`，Label 不動（tooltip 仍可用） |
+
+`Visible`／`Enabled` **只管畫面**：POCO 屬性、Update/Get 方法、Presenter 的 Pull/Push 不論值為何都照樣產生。
+手改 Script 漏寫這兩個欄位時視為 `true`。
 
 不適用的欄位一律寫 `null`（不省略），讓手改的人一眼看得出有哪些格子可填。
 
@@ -412,7 +458,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 
 ### 4.3 UI（Config 分頁內的 Script 子分頁＋File 選單）
 
-Script 不再是 `tbAnalysisResult` 的第三個分頁，而是 **Config 分頁裡的子分頁**，與屬性編輯畫面並列：
+Script 顯示在 **Config 分頁裡的子分頁**，與屬性編輯畫面並列：
 
 ```
 ┌ Config ┬ Preview ┐
@@ -425,7 +471,7 @@ Script 不再是 `tbAnalysisResult` 的第三個分頁，而是 **Config 分頁�
 │                             [Update] │
 ```
 
-Load／Save 移到主選單 **File**：`File ▸ Load Script`（`tsmiLoadScript`）、`File ▸ Save Script`（`tsmiSaveScript`）。
+Load／Save 在主選單 **File**：`File ▸ Load Script`（`tsmiLoadScript`）、`File ▸ Save Script`（`tsmiSaveScript`）。
 
 - `txtScript` **唯讀**。要手動調整就 Save Script → 用外部編輯器改 → Load Script。
 - **Load Script**：`OpenFileDialog` → 反序列化 → 跑 4.4 驗證 → 通過才成為當下 Script，填入 `txtScript`、依它重畫 Preview、Log 一筆。失敗則保留原本的 Script，Log ERROR。
@@ -436,7 +482,7 @@ Load／Save 移到主選單 **File**：`File ▸ Load Script`（`tsmiLoadScript`
 
 Rendering 產出 Script 後、載入時、Export 前各跑一次，任一條不過就擋下並逐條 Log ERROR：
 
-- `SchemaVersion` 不等於 3
+- `SchemaVersion` 不等於 4
 - `Namespace` / `BaseName` / `ControlClassName` / `PresenterClassName` / `SettingClassName` 空白或非合法 C# 識別字
 - `Fields` 為空
 - 任一 `Field` 的 `PropertyName` / `LabelName` / `ControlName` 空白或非合法識別字
@@ -449,7 +495,7 @@ Rendering 產出 Script 後、載入時、Export 前各跑一次，任一條不�
 
 `Min` / `Max` 為 `null` 代表該側無界，不算錯。
 
-> 這組驗證假設 Script 可能是人手改過的，因此比 dgv 那組更嚴（多了識別字合法性與重名檢查）。
+> 這組驗證假設 Script 可能是人手改過的，因此比屬性表那組更嚴（多了識別字合法性與重名檢查）。
 
 ---
 
@@ -457,13 +503,13 @@ Rendering 產出 Script 後、載入時、Export 前各跑一次，任一條不�
 
 沒有獨立按鈕，由 Analysis 尾端與 Update 呼叫 `RunRendering(false)`。回傳值表示有沒有產出新的 Script——Update 靠它決定要不要反寫與重設比較基準。
 
-**流程**：驗證 dgv → 檢查 `BaseName` 是合法識別字 → 產生 Script → 跑 4.4 驗證 → 填入 `txtScript` → 依 Script 重畫 Preview。
-**不切分頁**（`RunRendering` 的 `switchTab` 參數目前恆為 `false`）。
+**流程**：檢查屬性表沒有紅底欄位 → 檢查 `BaseName` 是合法識別字 → 產生 Script → 跑 4.4 驗證 → 填入 `txtScript` → 依 Script 重畫 Preview。
+**不切分頁**（`RunRendering` 的 `switchTab` 參數恆為 `false`）。
 
-- 尚未 Analysis、dgv 有紅格、`BaseName` 非法、Script 驗證不過，都擋下並 Log ERROR，不動 Script 也不動 Preview。
+- 尚未 Analysis、屬性表有紅底欄位（逐一 Log 錯誤訊息）、`BaseName` 非法、Script 驗證不過，都擋下並 Log ERROR，不動 Script 也不動 Preview。
 - `pnlPreview.Controls.Clear()` 後重畫，重跑不疊圖。
-- **Preview 一律從 Script 畫**，不直接讀 dgv。這等於順便驗證了 Script 的自足性：Preview 畫得出來，代表 Script 裡的資訊足夠。
-- 建立**可互動的真控制項**（可打字、可下拉、可 hover 看 tooltip）。改動不回寫 dgv、也不回寫 Script。
+- **Preview 一律從 Script 畫**，不直接讀屬性表。這等於順便驗證了 Script 的自足性：Preview 畫得出來，代表 Script 裡的資訊足夠。
+- 建立**可互動的真控制項**（可打字、可下拉、可 hover 看 tooltip）。改動不回寫屬性表、也不回寫 Script。
 - GroupBox 的 `Name` / `Text` / 尺寸取自 `Layout`；每個 Label 與控制項的位置取自 `*Bounds`。
 - 每列：Label（右對齊）+ 對應輸入控制項。
 - Label.Text 直接取 `LabelText`（產 Script 時已由 camelCase 拆詞完成，`lastMacAddress` → `Last Mac Address`）。
@@ -521,7 +567,7 @@ GroupBox.Height = 最後一列 Ctrl 的 bottom + Pad
 | Bool | CheckBox | 24 |
 
 TextBox / ComboBox / NumericUpDown 會依字型自行決定高度，**外部指定的 `Height` 會被直接忽略**。
-先前版本統一寫 26 從來沒有生效過，導致腳本裡的數字與畫面實況對不上。
+寫死固定高度只會讓腳本裡的數字與畫面實況對不上。
 因此列距也不是定值：`RowMargin` 只是列與列之間的空隙，實際間距等於上一列控制項的高度加它。
 
 CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，不關掉就會忽略指定的高度。
@@ -549,7 +595,7 @@ CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，�
 
 ---
 
-## 6. Export（btnExport，舊稱 Generator）
+## 6. Export（btnExport）
 
 按鈕在 **Preview 分頁工具列的右側**（左側是 Copy）。兩顆都是對「下方看到的那個 GroupBox」動作，擺在一起。
 
@@ -559,9 +605,8 @@ CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，�
 - 尚無 Script（沒 Analysis 過、也沒 Load 過）→ 擋下並 Log `ERROR no script; press Analysis or load a script first`。
 - Script 驗證不過 → 逐條 Log ERROR，再 Log `Export aborted`。
 - 確認視窗按「取消」、選目錄取消 → Log `Export cancelled`；拒絕覆寫 → Log `Export cancelled (overwrite declined)`。
-- **不讀 dgv、不讀 ini、不看 Preview**。
-- 選目錄用 `FolderSelectDialog`（Vista 風格的 `IFileOpenDialog` + `FOS_PICKFOLDERS`），可以直接貼路徑；
-  舊的 `FolderBrowserDialog` 只有樹狀清單。
+- **不讀屬性表、不讀 ini、不看 Preview**。
+- 選目錄用 `FolderSelectDialog`（Vista 風格的 `IFileOpenDialog` + `FOS_PICKFOLDERS`），可以直接貼路徑。
 
 ### 輸出確認視窗
 
@@ -627,7 +672,7 @@ Config 分頁提供 `BaseName` 一欄（預設 `PascalCase(Section)`），產 Sc
 
 `Fields[].Options[].Member` 預設 PascalCase（`Mock`/`Real`/`Sim`）；ini → enum 用 `Enum.Parse(type, s, ignoreCase: true)`。
 
-> **已知取捨**：反向 `ToString()` 會把 `mock` 寫成 `Mock`。目前沒有寫回 ini 的路徑所以不影響；日後要加 SaveToIni 再處理。
+> **已知取捨**：反向 `ToString()` 會把 `mock` 寫成 `Mock`。產出的碼沒有寫回 ini 的路徑，所以不影響；若要寫回 ini，需另外把 `Member` 對回 `Value`。
 
 ### 執行緒安全
 
@@ -767,9 +812,9 @@ File  View
 │ （Consolas 9，可編輯；   ││ │ │ Section   [General       ] (唯讀)  │
 │   Update 會把反寫結果    ││ │ │ Namespace [CustomSetting ]         │
 │   放回這裡）             ││ │ │ BaseName  [General       ]         │
-│                          ││ │ │ Comment   [              ] (唯讀)  │
-│                          ││ │ │ Keys        | Property | Value     │
-│                          ││ │ │ [lstKeyList]| [dgvValueProperty]   │
+│                          ││ │ │ Comment   [              ]         │
+│                          ││ │ │ Keys        | KeyName [type      ] │
+│                          ││ │ │ [lstKeyList]| Type    [Enum    v ] │
 │                          ││ │ └──────────────────────────────────┘ │
 │                          ││ │                            [Update]  │
 └──────────────────────────┘└───────────────────────────────────────┘
@@ -801,6 +846,11 @@ Preview 分頁：
 | `tlp` | TableLayoutPanel | `tp` | TabPage |
 | `pnl` | Panel／FlowLayoutPanel | `spl` | SplitContainer |
 | `tb` | TabControl | `tss` | ToolStripSeparator |
+| `txt` | TextBox | `lbl` | Label |
+| `cbo` | ComboBox | `chk` | CheckBox |
+
+屬性表的 Label 與編輯控制項一律帶 `Prop` 前綴（`lblPropName`／`txtPropName`），與上方 Section 區的 `lblBaseName`／`txtBaseName` 分開，
+也不會讓 `txtPropName` 被誤看成 Section 名稱。
 
 完整結構：
 
@@ -821,7 +871,10 @@ tlpMain
    │        ├─ tpConfig ─ tlpConfigPage                              第 0 列子分頁，第 1 列工具列（35px）
    │        │             ├─ tbConfigView
    │        │             │  ├─ tpEditor ─ tlpConfigBody ─ (Section/Namespace/BaseName/Comment)
-   │        │             │  │                           └─ tlpKeyProperty ─ lstKeyList / dgvValueProperty
+   │        │             │  │                           └─ tlpKeyProperty ─ lstKeyList / pnlValueProperty ─ tlpValueProperty
+   │        │             │  │                                lblPropXxx + txtPropKeyName / txtPropName / cboPropType / txtPropOptions
+   │        │             │  │                                / txtPropMin / txtPropMax / pnlPropContent（txtPropContent／cboPropContent／chkPropContent）
+   │        │             │  │                                / txtPropDescription / chkPropVisible / chkPropEnable
    │        │             │  └─ tpScript ─ txtScript
    │        │             └─ pnlConfigTools ─ btnUpdate              （靠右）
    │        └─ tpPreview ─ tlpPreviewBody                            第 0 列兩欄工具列，第 1 列跨欄
@@ -848,18 +901,18 @@ tlpMain
 
 ---
 
-## 9. Update（btnUpdate，Config 分頁底部；舊稱 ToPlain）
+## 9. Update（btnUpdate，Config 分頁底部）
 
 **流程**：重跑 Rendering（`RunRendering(false)`）→ 成功才把 Config 分頁當下內容反寫成 ini 文字、放回 `txtTextContent`
 → 以此重設比較基準（第 11 節）→ Log `Update done: {n} keys`。
 
 - 尚未按過 Analysis（`_model` 為 `null`）→ 擋下並 Log ERROR。
-- dgv 還有紅格 → 擋下並 Log ERROR，不寫任何東西。
+- 屬性表還有紅底欄位 → 逐一 Log 錯誤後擋下，不寫任何東西。
 - Rendering 被擋下（`BaseName` 非法、Script 驗證不過）→ Log `Update aborted`；`txtTextContent` 與比較基準都不動，按鈕維持可用。
   **先 Rendering、成功才反寫**，兩邊才不會一邊更新了、另一邊沒有。
 - 來源是 **`SectionModel`，不是 Script**。反寫是 Analysis 的反向，兩者對稱；
   而且候選值的逐項說明只存在 `SectionModel` 裡，繞經 Script 就會掉。
-- 反寫會**覆蓋** `txtTextContent` 原本的文字（包含舊式註解的寫法），換成結構化註解的格式。
+- 反寫會**覆蓋** `txtTextContent` 原本的文字（包含無結構註解的寫法），換成結構化註解的格式。
 
 ### 輸出格式
 
@@ -938,15 +991,16 @@ retry = 3
 ```
 AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnabled
 → Checked → CheckState → DecimalPlaces → Increment → Minimum → Maximum → Value
-→ Location → Size → Anchor
+→ Location → Size → Anchor → Enabled → Visible
 ```
 
 `AutoSize` 必須早於 `Size`（不然尺寸被自動縮放蓋掉），`Minimum`/`Maximum` 必須早於 `Value`（不然初始值被夾掉），
 `Anchor` 必須晚於 `Location`/`Size`（先有邊界才算得出錨點距離）。
+`Enabled`／`Visible` 會被設計工具遮蔽（shadow）：貼上後畫面上照樣顯示、可點選，序列化時寫出設定的值。
 用白名單而不是「全部 `ShouldSerialize` 的屬性」：後者會連 `Font` 這類不該跟著跑的東西一起搬走。
 
-`Anchor` 是 2026-08-28 刻意加進白名單的：輸入控制項的 `Top | Left | Right` 要跟著貼進設計工具，
-與 Preview、產出的 Designer 一致。`Dock` **不在**白名單內（範本來自 Preview，本來也不設 Dock），
+白名單包含 `Anchor`：輸入控制項的 `Top | Left | Right` 要跟著貼進設計工具，
+與 Preview、產出的 Designer 一致。`Dock` **不在**白名單內（範本來自 Preview，Preview 不設 Dock），
 所以貼上的 GroupBox 維持 Script 給的尺寸；`Dock = Fill` 只出現在 Export 產出的 Designer 裡。
 
 `ComboBox.Items` 是唯讀的集合屬性，只能直接往裡面加，加完要自己發 `IComponentChangeService` 通知，
@@ -967,13 +1021,13 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 
 ## 11. 按鈕啟用規則（依內容有沒有改變）
 
-按鈕只在「按下去會得到不同結果」時才可用。全部集中在 `MainForm.UpdateCommandState()`：
+按鈕依內容與基準的比較決定是否可用，全部集中在 `MainForm.UpdateCommandState()`：
 
 | 控制項 | 啟用條件 |
 |---|---|
 | `tbAnalysisResult` | `_model != null` **或** `_script != null` |
 | `btnAnalysis` | `txtTextContent` 與上一次 Analysis／Update 時的內容**不同** |
-| `btnUpdate` | `HasPendingChanges()`：有 model，且下列任一與基準不同——model 反寫的 ini 文字、`Namespace`、`BaseName` |
+| `btnUpdate` | 有 model，且下列任一成立：<br>• `_awaitingFirstUpdate`：Analysis 成功後尚未 Update 過<br>• `HasPendingChanges()`：model 反寫的 ini 文字（含 Section 註解）、`Namespace`、`BaseName` 任一與基準不同 |
 
 狀態走一遍：
 
@@ -981,137 +1035,100 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 |---|---|---|---|
 | 剛啟動（`txtTextContent` 空白） | 停用 | 停用 | 停用 |
 | 在 `txtTextContent` 貼入 ini | 停用 | **可用** | 停用 |
-| 按 Analysis 成功 | **可用** | 停用 | 停用 |
-| 在 dgv 改了值／Type，或改 Namespace／BaseName | 可用 | 停用 | **可用** |
-| 又改回原值 | 可用 | 停用 | 停用 |
+| 按 Analysis 成功 | **可用** | 停用 | **可用**（尚未 Update 過） |
 | 按 Update 成功 | 可用 | 停用 | 停用 |
-| 又去改 `txtTextContent` | 可用 | **可用** | 依 dgv 而定 |
+| 在屬性表改了值／Type、改 Section 註解，或改 Namespace／BaseName | 可用 | 停用 | **可用** |
+| 又改回原值 | 可用 | 停用 | 停用 |
+| 又去改 `txtTextContent` | 可用 | **可用** | 依屬性表而定 |
 | Analysis 失敗（解析不出 Section） | 停用（Script 一併清掉） | 停用（同一份文字再分析也是失敗） | 停用 |
 | 沒 Analysis，直接 File ▸ Load Script | **可用**（Editor 是空的） | 依 `txtTextContent` 而定 | 停用 |
 
 **比較基準**（`ResetChangeBaseline`）在 Analysis 結束（成功或失敗）與 Update 成功時重設：記下當下的 `txtTextContent`、
 `IniWriter.Write(_model)`、`Namespace`、`BaseName`。
 
-- **比內容，不記旗標**：改回原值按鈕就會自己變回停用。
+- **比內容，不記旗標**：改回原值按鈕就會自己變回停用。唯一的例外是 `_awaitingFirstUpdate`：Analysis 成功時設起、
+  Update 成功或下一次 Analysis 開始時清掉。它**不算進 `HasPendingChanges()`**——那是「放棄修改」警告的依據，
+  只分析過、沒動任何欄位就重新 Analysis，不該跳警告。
 - **btnUpdate 以 `IniWriter.Write` 的產物比較**，而不是逐欄比 `KeyModel`：反寫不會寫出的欄位
   （例如非 Enum 時的 Options、非數值型別的 Min/Max）對 Script 也沒有影響，改了也不該讓按鈕亮起來。
 - **Namespace／BaseName 也算**：它們不在 ini 裡，但會改變產出的 Script，而 Update 是讓它們生效的唯一途徑。
-- **下拉一選就算**：Type 與 Enum／Bool 的 Content 在 `CellValueChanged` 就寫回 model，按鈕立刻反映；
-  文字格要等編輯結束（`CellEndEdit`）。
-- **紅格不影響啟用**：有紅格時 btnUpdate 照樣可用，按下去才 Log ERROR 擋下——按鈕只回答「有沒有改」，不回答「改得對不對」。
-- 重新整理的時機：建構子、三個文字框的 `TextChanged`、dgv 的 `CellValueChanged` / `CellEndEdit`、`RefreshRows` 結束、
-  Analysis、Update、`SetScript`（Rendering 或 Load Script）。
+- **一改就算**：屬性表與 `txtSectionComment` 的每個控制項一改就寫回 model（第 3 節「寫回時機」），按鈕立刻反映。
+- **紅底不影響啟用**：有紅底欄位時 btnUpdate 照樣可用，按下去才 Log ERROR 擋下——按鈕只回答「有沒有改」，不回答「改得對不對」。
+- 重新整理的時機：建構子、`txtTextContent`／`txtNamespace`／`txtBaseName`／`txtSectionComment` 的 `TextChanged`、
+  屬性表各控制項的變更事件、`RefreshRows` 結束、Analysis、Update、`SetScript`（Rendering 或 Load Script）。
 
 ---
 
-## 附錄：決策紀錄
+## 附錄：設計決策
 
-以下為釐清過程中做出的取捨，記下來避免日後重複討論：
-
-| 議題 | 決定 | 被否決的選項 |
+| 議題 | 決定 | 理由 |
 |---|---|---|
-| Generator 輸出 | UserControl 三檔 | Designer 片段、PNG、JSON |
-| 檔案拆法 | `.cs` + `.Designer.cs` + `Presenter.cs` | 單檔、四檔、加 `.resx` |
-| UserControl 基底 | `UserControl`（內含 GroupBox） | 直接繼承 `GroupBox` |
-| UserControl 對外 | 只有 Update/Get 方法 | 強型別 property、string property |
-| 控制項可見度 | 維持 `private` | 改 `internal`、公開控制項 property |
-| Invoke 讀值寫法 | `Action` + 局部變數 | `Func<T>` 回傳 |
-| Presenter 取得控制項 | 不取，方法住在 UserControl | 建構子注入控制項、`_view.CtrlProperty` |
-| Enum 候選來源 | 註解 `{a\|b\|c}` + dgv 手動覆寫 | 只有註解、只有手動 |
-| enum 成員大小寫 | PascalCase + `ignoreCase` 解析 | 照 ini 原字、`[Description]` 標註 |
-| Label 文字 | 拆詞加空格 | 原始 key、PascalCase、用註解 |
-| Int 範圍 | dgv 加 Min/Max 兩列 | 寫死 int 全範圍、註解語法、改用 TextBox |
-| Bool 渲染 | 保留 Label，CheckBox 不帶文字 | CheckBox 自帶文字、改用 ComboBox |
-| 多 Section | 取第一個，其餘 Log 警告 | 擋下報錯、全部解析可切換 |
-| 驗證時機 | `CellValidating` 即時標紅 | 按鈕時才驗、寬容處理 |
-| Bool 推斷候選 | 只認 true/false/yes/no | 含 `0`/`1`（會吃掉 Int 的推斷機會）、依註解關鍵字區分 |
-| Preview 性質 | 可互動真控制項，不回寫 dgv | 雙向綁定、唯讀置灰 |
-| 輸出方式 | `FolderBrowserDialog` + 覆寫確認 | `SaveFileDialog`、程式碼預覽分頁、備份後覆寫 |
-| Log | 只寫 `rtxLogBox` | 同時寫檔、加右鍵選單 |
-
-### 2026-08-21 修訂：Script 中間層
-
-| 議題 | 決定 | 被否決的選項 |
-|---|---|---|
-| ~~按鈕依賴~~ | **改為**：Generator 依賴 Script（由 Rendering 產生或由檔案載入） | ~~Rendering / Generator 互不依賴，各自讀 dgv~~ |
-| Script 格式 | JSON（`Newtonsoft.Json`） | XML、INI 風格自訂 DSL、C# object initializer |
-| Script 自足程度 | 全部推導完畢（識別字、座標、enum 成員都寫死） | 只存資料、產碼時再推導 |
-| Script UI | 新增 `tpScript` 分頁，唯讀顯示 + Load/Save 按鈕 | 可直接編輯的文字框、完全不上 UI 只做檔案 |
-| 手動調整途徑 | Save → 外部編輯器 → Load | 分頁內直接編輯 |
-| Preview 資料來源 | 從 Script 畫（順便驗證自足性） | 從 dgv 畫、從 SectionModel 畫 |
-| Rendering 職責 | 一鍵：產 Script + 畫 Preview | 拆成兩顆按鈕、切分頁時自動重畫 |
-| Script vs Config 不一致 | Script 為唯一真相，不比對、不警告 | 比對後 WARN、以 Config 為準、擋下 |
-| Script 驗證強度 | 比 dgv 那組更嚴（加識別字合法性與重名檢查） | 沿用同一組、信任檔案不驗 |
-| `LayoutMetrics` / `NamingHelper` 使用者 | 只有產 Script 那一步用；Generator 不得呼叫 | 兩邊都用（會讓 Script 不自足） |
-| 控制項高度 | 逐一量自然高度寫進 Script | 統一固定列高（WinForms 會忽略，腳本數字等於謊報） |
-| 列距 | `上一列控制項高度 + RowMargin(6)` | 固定 RowHeight |
-| Label 對齊 | 與同列控制項共用中線 | 與控制項同 Y、固定列高切分 |
-| UserControl 與 GroupBox | 完全貼齊（`(0,0)` + `Padding 0` + 同尺寸） | 外圍再留 Pad |
-| 外框到內容距離 | 左右下 10px；上緣用 `Margin.Top = 3` | 四邊都 10px（標題下方會過鬆）、四邊都 3px |
-
-### 2026-08-24 修訂：ToPlain / Double / 適用性 / Copy
-
-| 議題 | 決定 | 被否決的選項 |
-|---|---|---|
-| ini 註解結構的欄位 | `Name` / `Description` / `Type` / `Option`(+子項) / `Min` / `Max` | 另設 `Comment` 區塊（與 `Description` 重複） |
-| 註解結構方向性 | 雙向：Analysis 優先解析，ToPlain 產出 | 只寫不讀（型別與範圍會在下次 Analysis 掉光） |
-| `; Name:` 語意 | Label 顯示名，覆寫 `LabelText` | 只是重複 key 名、當成 PropertyName |
-| Option 逐項說明 | 只存 `KeyModel`，ToPlain 原樣寫回 | 進 Script 並產成 enum 成員的 XML 註解、乾脆不做 |
-| ToPlain 輸出位置 | 左側新增 `Plain` 分頁，唯讀 `txtPlain` | 覆寫 `txtTextContent`（吃掉原始輸入）、直接存檔 |
-| ToPlain 資料來源 | `SectionModel` | Script（帶不動 Option 逐項說明） |
-| Type 切換的視覺 | 隱藏整列 | 沿用置灰（說不清「這型別沒有這個概念」） |
-| 適用性規則放哪 | 集中在 `KindRules` | dgv／ToPlain／驗證各寫一份 |
-| Double 的控制項 | NumericUpDown + `DecimalPlaces` | TextBox 加驗證、TrackBar |
-| Double 小數位數 | 由值的字面值推，1–6 位 | 固定 2 位、在 dgv 多開一列讓人填 |
-| Double 無界值 | model 用 `±Infinity`，Script 寫 `null`，控制項退回 `1e15` | 寫 `±Infinity` 進 JSON（讀不回來）、用 `decimal.MaxValue`（按鍵即溢位） |
-| Script 的 `Min`/`Max` 型別 | `double?` | 保留 `int?` 再加一組 double 欄位 |
-| Analysis 之後 | 自動 Rendering，但不切分頁 | 完全不自動、自動且跳到 Preview |
-| Copy 的序列化 | 開離線 `DesignSurface` 當主機 | 直接 `new CodeDomComponentSerializationService()`（屬性全丟） |
-| Copy 的控制項來源 | `GroupBoxRenderer` 畫範本再抄屬性 | 為 Copy 另寫一套建構邏輯、直接撈 Preview 上的活實例 |
-| Copy 抄哪些屬性 | 有序白名單 | 全部 `ShouldSerialize` 為真的屬性（會搬走 Font／Anchor） |
-| 已複製提示 | 獨立的 `ttCopied` 氣泡 | 改 `ttKeyInfo`（會波及 Label tooltip）、MessageBox、只寫 Log |
-| 控制項命名 | 一律取有意義的名字，欄位名與 `Name` 字串一致 | 留 VS 給的 `tabPage1` / `splitContainer1` |
-| 分頁與其內部版面 | `tpConfig` / `tlpConfigBody` | `tpConfig` / `tlpConfig`（只差一個字母，易看錯） |
-| `btnCopy` 的位置 | Preview 分頁自己的工具列 | 共用動作列（與它複製的東西隔開了） |
-| 驗證失敗時 | 只標紅，不設 `e.Cancel` | 擋下離開編輯（會把人鎖死在修不好的格子裡） |
-| Enum 尚無 Options 時的 Content | 文字框，保留原值 | 空的 ComboBox cell（選不到東西又清掉原值） |
-| 重驗範圍 | 改 Type／Options／Min／Max 後重驗整組可見列 | 只驗剛編輯完的那一格（紅底會過期） |
-
-### 2026-08-28 修訂：Anchor / 選資料夾對話框
-
-| 議題 | 決定 | 被否決的選項 |
-|---|---|---|
-| 輸入控制項伸縮 | `Anchor = Top \| Left \| Right`，Preview／Designer／Copy 三邊一致 | 不設 Anchor（宿主拉寬時欄位不跟著變寬） |
-| Label 伸縮 | 不設 Anchor | 跟輸入控制項一起拉寬 |
-| 產出的 GroupBox | `Dock = Fill` | 固定尺寸 |
-| Anchor 設定時機（Preview／Copy） | `Location`/`Size` 之後 | 之前（錨點距離照舊邊界算） |
-| Copy 白名單 | 加入 `Anchor`（排最後） | 維持排除 `Anchor` |
-| 選輸出目錄 | Vista 風格 `FolderSelectDialog` | `FolderBrowserDialog`（只有樹狀清單，不能貼路徑） |
-
-### 2026-11-09 修訂：UI 重排 / Export 確認 / Type 立即生效 / 單一 exe
-
-| 議題 | 決定 | 被否決的選項 |
-|---|---|---|
-| ~~Rendering 職責~~ | **改為**：沒有按鈕，只在 Analysis 結束時自動執行 | ~~一鍵按鈕：產 Script + 畫 Preview~~ |
-| 產碼按鈕 | 改名 **Export**，放 Preview 分頁工具列右側 | 共用動作列 `pnlResultTools`（已拆除） |
-| Export 前確認 | `MessageBox`（OK／Cancel）列出三檔、各檔內容、Namespace、欄位數，選目錄之前跳 | 直接開選目錄對話框（不知道會寫出什麼） |
-| Load／Save Script | 主選單 `File` | Script 分頁上的工具列按鈕 |
-| Script 顯示位置 | Config 分頁內的子分頁（Editor／Script） | `tbAnalysisResult` 的第三個分頁 |
-| ToPlain 按鈕位置 | Config 分頁底部靠右 | 左側來源工具列（與 Analysis 並排） |
-| Type 切換生效時機 | 下拉一選就提交並重建表格 | 離開 cell 才生效（選完畫面沒反應） |
-| 編輯事件中重建表格 | `BeginInvoke` 延到事件結束後，先挪開游標再換 cell／隱藏列 | 事件內直接改 `CurrentCell` 再 `catch` 吞例外（列的顯示／隱藏整段失效） |
-| 發佈形式 | Costura 內嵌成單一 exe | 隨 exe 附帶參考 DLL |
-
-### 2026-11-09 修訂（二）：Update / 依內容啟用
-
-| 議題 | 決定 | 被否決的選項 |
-|---|---|---|
-| ~~ToPlain 輸出位置~~ | **改為**：Update 反寫回 `txtTextContent`，拿掉 `Plain` 分頁 | ~~左側 `Plain` 分頁，唯讀 `txtPlain`~~ |
-| dgv 修改怎麼進 Script | Update：先 Rendering，成功才反寫並重設基準 | 補回 Rendering 按鈕；先反寫再 Rendering（失敗時兩邊不一致） |
-| 按鈕啟用依據 | 內容與基準比較（改回原值即停用） | 「改過」旗標（改回原值仍亮著） |
-| btnUpdate 的比較對象 | `IniWriter.Write(_model)` + Namespace + BaseName | 逐欄比 `KeyModel`（不影響產出的欄位也會讓按鈕亮）；不含 Namespace／BaseName（改了無法生效） |
-| 只 Load Script 時的 tbAnalysisResult | 有 model **或** Script 就啟用 | 嚴格依 model（Load Script 後無法 Preview／Copy／Export）；只停用 Config 分頁 |
-| 有未 Update 的修改時按 Analysis | 先跳 YesNo 確認 | 不確認直接覆蓋；dgv 有修改時也開放 Analysis 當「還原」 |
-| 紅格與 btnUpdate | 照樣可用，按下才擋 | 有紅格就停用（看不出為什麼按不了） |
-| Analysis 失敗時的舊 Script | 清掉（Preview／Copy／Export 一起失效） | 保留（會對著上一份 ini 的內容動作） |
-| 四個 VS 預設名 | `tlpConfigPage` / `tbConfigView` / `pnlConfigTools` / `pnlExportTools` | 保留預設名 |
+| Export 輸出 | UserControl 三檔：`.cs` + `.Designer.cs` + `Presenter.cs` | 直接加進 WinForms 專案即可用，Visual Studio 設計工具能開啟 |
+| UserControl 基底 | `UserControl`，內含一個 GroupBox | 宿主整塊放置、可 Dock；GroupBox 負責標題與外框 |
+| UserControl 對外 | 只有 `Update{X}Value`／`Get{X}Value` 方法與 `Presenter` | 每個方法自帶跨執行緒處理，宿主不必自己 Invoke |
+| 控制項可見度 | `private` | 外部只能經由方法存取，執行緒安全有保證 |
+| Invoke 讀值寫法 | `Action` + 局部變數 | 讀、寫兩種方法的結構一致 |
+| Presenter 取得控制項 | 不取，只呼叫 UserControl 的方法 | Presenter 不碰控制項，與畫面解耦 |
+| Enum 候選來源 | 註解（結構化 `Option:` 或 `{a\|b\|c}`），可在屬性表手動增刪改 | 註解寫不全時仍能在工具內補齊 |
+| enum 成員大小寫 | PascalCase，`Enum.Parse(..., ignoreCase: true)` 讀回 | 符合 C# 命名慣例，又能讀 ini 的原字 |
+| Label 文字 | `; Name:`；沒寫則由 key 拆詞加空格 | 顯示名可自訂，沒寫也有可讀的預設 |
+| Bool 渲染 | 保留 Label，CheckBox 不帶文字 | 與其他列的 Label／控制項對齊 |
+| Bool 推斷 | 只認 true/false/yes/no | `0`/`1` 留給 Int，等級值才推得出 Int |
+| Double 推斷 | 排在 Int 之後 | 整數值不會變成帶小數的框 |
+| 多 Section | 取第一個，其餘 Log 警告 | 不擋流程 |
+| Log | 只寫 `rtxLogBox` | 工具型程式，畫面上看得到就夠 |
+| Script 格式 | JSON（`Newtonsoft.Json`） | 可讀、可用任何編輯器手改 |
+| Script 自足 | 識別字、座標、enum 成員全部推導完寫死 | 手上只有 Script 就能產碼；手改 Script 即生效 |
+| Script 與 Config 分頁不一致 | Script 為唯一真相，不比對、不警告 | 手改 Script 是正當用法 |
+| Script 手動調整 | `txtScript` 唯讀；Save → 外部編輯器 → Load | 載入時一定經過驗證 |
+| Script 驗證強度 | 比屬性表更嚴（加識別字合法性與重名檢查） | Script 可能被人手改 |
+| 命名與排版工具的使用者 | `NamingHelper`／`LayoutMetrics` 只在產 Script 的那一步用（另有 Analysis 的顯示名、驗證的識別字檢查） | Export／Preview／Copy 只直譯 Script，保證自足 |
+| Preview 資料來源 | 從 Script 畫 | 順便驗證 Script 自足：畫得出來代表資訊足夠 |
+| Preview 性質 | 可互動的真控制項，改動不回寫 | 能實際操作看效果，又不污染資料 |
+| 控制項高度 | 逐一量自然高度寫進 Script | TextBox／ComboBox／NumericUpDown 會忽略外部指定的高度 |
+| 列距 | 上一列控制項高度 + `RowMargin`(6) | 控制項高度不一，固定列高對不齊 |
+| Label 對齊 | 與同列控制項共用中線 | 不同高度的控制項也能對齊 |
+| UserControl 與 GroupBox | 完全貼齊（`(0,0)` + `Padding 0` + 同尺寸） | 宿主看到的大小就是 GroupBox 的大小 |
+| 外框到內容距離 | 左右下 10px；上緣 `Margin.Top = 3` | 標題帶下方已有距離，再留 10px 會過鬆 |
+| 輸入控制項伸縮 | `Anchor = Top \| Left \| Right`，Preview／Designer／Copy 三邊一致；Label 不設 | 宿主拉寬時欄位跟著變寬 |
+| 產出的 GroupBox | `Dock = Fill` | 填滿 UserControl |
+| ini 註解結構 | `Name` / `Description` / `Type` / `Option`(+子項) / `Min` / `Max` / `Visible` / `Enable` | 描述一個欄位所需的全部資訊 |
+| 註解結構方向 | 雙向：Analysis 優先解析、Update 產出 | 手動改過的型別與範圍不會在下一次 Analysis 被值推斷蓋掉 |
+| Option 逐項說明 | 只存 `KeyModel`，Update 原樣寫回 | 產碼用不到，但不能在工具裡繞一圈就弄丟 |
+| Update 輸出 | 反寫回 `txtTextContent` | ini 文字是唯一來源，改完即可複製帶走 |
+| Update 順序 | 先 Rendering，成功才反寫並重設基準 | 兩邊不會一邊更新了、另一邊沒有 |
+| 適用性規則 | 集中在 `KindRules` | 屬性表、Update 反寫、驗證共用同一套 |
+| 不適用的欄位 | 隱藏整列 | 說得清「這個型別沒有這個概念」 |
+| Double 的控制項 | NumericUpDown + `DecimalPlaces` | 與 Int 同一種操作方式 |
+| Double 小數位數 | 由值的字面值推，1–6 位 | 不必多一個欄位讓人填 |
+| Double 無界值 | model 用 `±Infinity`，Script 寫 `null`，控制項用 `1e15` | JSON 沒有 Infinity；`decimal.MaxValue` 一按上下鍵就溢位 |
+| Script 的 `Min`/`Max` 型別 | `double?` | Int 與 Double 共用 |
+| Rendering 觸發 | 沒有按鈕，由 Analysis 結尾與 Update 觸發，不切分頁 | Analysis 的重點是檢視 Config |
+| 屬性表形式 | `[Label] [編輯控制項]` 逐列排列 | Tab 直接跳到下一個欄位 |
+| 屬性表的編輯控制項 | Int／Double／Text → TextBox；Enum → ComboBox；Bool → CheckBox | 依值的型別給最直覺的輸入方式 |
+| 屬性表寫回時機 | 每個控制項一改就寫回 model | btnUpdate 立即反映 |
+| 屬性表驗證 | 即時驗，不合法轉 `LightPink` + tooltip；切換 Key 時也驗 | 錯誤一眼看得到 |
+| 驗證失敗時 | 只標紅，不擋輸入、不擋離開 | 欄位彼此牽連，擋住游標會把人鎖死在修不好的欄位裡 |
+| 錯誤寫 Log 的時機 | 離開欄位時仍不合法才寫；Rendering／Update 擋下時逐一列出 | 逐字輸入的中間狀態不洗版 |
+| Enum 尚無 Options 時的 Content | 文字框，保留原值 | 空下拉選不到東西，等於死路 |
+| 重驗範圍 | 任一欄改動後重驗整組 | 欄位互相影響，只驗一欄紅底會過期 |
+| Description 編輯框 | 多行，高度為單行的 3 倍 | 說明常有多行 |
+| Section 註解 | 可編輯，隨 Update 寫回 | 與 Key 的屬性一樣能在工具內維護 |
+| 按鈕啟用依據 | 內容與基準比較 | 改回原值即停用 |
+| btnUpdate 的比較對象 | `IniWriter.Write(_model)` + Namespace + BaseName | 不影響產出的欄位不會讓按鈕亮；Namespace／BaseName 只能經由 Update 生效 |
+| Analysis 後的 btnUpdate | 直接可用，直到第一次 Update；不算進 `HasPendingChanges` | 不改任何欄位也能把 ini 整理成標準格式；重新 Analysis 不誤跳警告 |
+| 紅底與 btnUpdate | 照樣可用，按下才擋 | 按下去會在 Log 說明為什麼被擋 |
+| 有未 Update 的修改時按 Analysis | 先跳 YesNo 確認 | 避免誤丟修改 |
+| Analysis 失敗時的 Script | 清掉（Preview／Copy／Export 一起失效） | 不對著上一份 ini 的內容動作 |
+| 只 Load Script 時的 tbAnalysisResult | 有 model **或** Script 就啟用 | Load 後仍能 Preview／Copy／Export |
+| Load／Save Script | 主選單 `File` | 檔案操作集中在選單 |
+| Script 顯示位置 | Config 分頁內的子分頁（Editor／Script） | 與產生它的屬性編輯畫面相鄰 |
+| Export 按鈕位置 | Preview 分頁工具列右側 | 與它輸出的 GroupBox 放在一起 |
+| Export 前確認 | `MessageBox` 列出三檔、各檔內容、Namespace、欄位數 | 選目錄前就知道會寫出什麼 |
+| 選輸出目錄 | Vista 風格 `FolderSelectDialog` | 可直接貼路徑 |
+| Copy 的序列化 | 開離線 `DesignSurface` 當主機 | 沒有主機時屬性不會被序列化 |
+| Copy 的控制項來源 | `GroupBoxRenderer` 畫範本再抄屬性 | Preview 與 Copy 保證一致，不維護第二套建構邏輯 |
+| Copy 抄哪些屬性 | 有序白名單 | 不會搬走 `Font` 這類不該跟著跑的屬性 |
+| 已複製提示 | 獨立的 `ttCopied` 氣泡 | 不影響 Label 的 tooltip |
+| 控制項命名 | 一律取有意義的名字，欄位名與 `Name` 字串一致 | 版面靠名字讀 |
+| 發佈形式 | Costura 內嵌成單一 exe | 只需複製一個檔案 |

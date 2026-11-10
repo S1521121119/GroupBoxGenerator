@@ -77,9 +77,31 @@
             this.txtSectionComment = new System.Windows.Forms.TextBox();
             this.tlpKeyProperty = new System.Windows.Forms.TableLayoutPanel();
             this.lstKeyList = new System.Windows.Forms.ListBox();
-            this.dgvValueProperty = new System.Windows.Forms.DataGridView();
-            this.colProperty = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.colValue = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.pnlValueProperty = new System.Windows.Forms.Panel();
+            this.tlpValueProperty = new System.Windows.Forms.TableLayoutPanel();
+            this.lblPropKeyName = new System.Windows.Forms.Label();
+            this.txtPropKeyName = new System.Windows.Forms.TextBox();
+            this.lblPropName = new System.Windows.Forms.Label();
+            this.txtPropName = new System.Windows.Forms.TextBox();
+            this.lblPropType = new System.Windows.Forms.Label();
+            this.cboPropType = new System.Windows.Forms.ComboBox();
+            this.lblPropOptions = new System.Windows.Forms.Label();
+            this.txtPropOptions = new System.Windows.Forms.TextBox();
+            this.lblPropMin = new System.Windows.Forms.Label();
+            this.txtPropMin = new System.Windows.Forms.TextBox();
+            this.lblPropMax = new System.Windows.Forms.Label();
+            this.txtPropMax = new System.Windows.Forms.TextBox();
+            this.lblPropContent = new System.Windows.Forms.Label();
+            this.pnlPropContent = new System.Windows.Forms.Panel();
+            this.chkPropContent = new System.Windows.Forms.CheckBox();
+            this.cboPropContent = new System.Windows.Forms.ComboBox();
+            this.txtPropContent = new System.Windows.Forms.TextBox();
+            this.lblPropDescription = new System.Windows.Forms.Label();
+            this.txtPropDescription = new System.Windows.Forms.TextBox();
+            this.lblPropVisible = new System.Windows.Forms.Label();
+            this.chkPropVisible = new System.Windows.Forms.CheckBox();
+            this.lblPropEnable = new System.Windows.Forms.Label();
+            this.chkPropEnable = new System.Windows.Forms.CheckBox();
             this.tpScript = new System.Windows.Forms.TabPage();
             this.txtScript = new System.Windows.Forms.TextBox();
             this.tpPreview = new System.Windows.Forms.TabPage();
@@ -116,7 +138,9 @@
             this.tpEditor.SuspendLayout();
             this.tlpConfigBody.SuspendLayout();
             this.tlpKeyProperty.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.dgvValueProperty)).BeginInit();
+            this.pnlValueProperty.SuspendLayout();
+            this.tlpValueProperty.SuspendLayout();
+            this.pnlPropContent.SuspendLayout();
             this.tpScript.SuspendLayout();
             this.tpPreview.SuspendLayout();
             this.tlpPreviewBody.SuspendLayout();
@@ -587,10 +611,10 @@
             this.txtSectionComment.Location = new System.Drawing.Point(81, 87);
             this.txtSectionComment.Multiline = true;
             this.txtSectionComment.Name = "txtSectionComment";
-            this.txtSectionComment.ReadOnly = true;
             this.txtSectionComment.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
             this.txtSectionComment.Size = new System.Drawing.Size(330, 58);
             this.txtSectionComment.TabIndex = 3;
+            this.txtSectionComment.TextChanged += new System.EventHandler(this.TxtSectionComment_TextChanged);
             // 
             // tlpKeyProperty
             // 
@@ -599,7 +623,7 @@
             this.tlpKeyProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 32F));
             this.tlpKeyProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 68F));
             this.tlpKeyProperty.Controls.Add(this.lstKeyList, 0, 0);
-            this.tlpKeyProperty.Controls.Add(this.dgvValueProperty, 1, 0);
+            this.tlpKeyProperty.Controls.Add(this.pnlValueProperty, 1, 0);
             this.tlpKeyProperty.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpKeyProperty.Location = new System.Drawing.Point(0, 148);
             this.tlpKeyProperty.Margin = new System.Windows.Forms.Padding(0);
@@ -620,41 +644,299 @@
             this.lstKeyList.TabIndex = 1;
             this.lstKeyList.SelectedIndexChanged += new System.EventHandler(this.LstKeyList_SelectedIndexChanged);
             // 
-            // dgvValueProperty
+            // pnlValueProperty
             // 
-            this.dgvValueProperty.AllowUserToAddRows = false;
-            this.dgvValueProperty.AllowUserToDeleteRows = false;
-            this.dgvValueProperty.AllowUserToResizeRows = false;
-            this.dgvValueProperty.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.dgvValueProperty.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
-            this.colProperty,
-            this.colValue});
-            this.dgvValueProperty.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.dgvValueProperty.Location = new System.Drawing.Point(135, 3);
-            this.dgvValueProperty.MultiSelect = false;
-            this.dgvValueProperty.Name = "dgvValueProperty";
-            this.dgvValueProperty.RowHeadersVisible = false;
-            this.dgvValueProperty.RowTemplate.Height = 24;
-            this.dgvValueProperty.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.CellSelect;
-            this.dgvValueProperty.Size = new System.Drawing.Size(276, 103);
-            this.dgvValueProperty.TabIndex = 0;
-            this.dgvValueProperty.CellEndEdit += new System.Windows.Forms.DataGridViewCellEventHandler(this.DgvValueProperty_CellEndEdit);
-            this.dgvValueProperty.CellValidating += new System.Windows.Forms.DataGridViewCellValidatingEventHandler(this.DgvValueProperty_CellValidating);
-            this.dgvValueProperty.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.DgvValueProperty_CellValueChanged);
-            this.dgvValueProperty.CurrentCellDirtyStateChanged += new System.EventHandler(this.DgvValueProperty_CurrentCellDirtyStateChanged);
+            this.pnlValueProperty.AutoScroll = true;
+            this.pnlValueProperty.Controls.Add(this.tlpValueProperty);
+            this.pnlValueProperty.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pnlValueProperty.Location = new System.Drawing.Point(135, 3);
+            this.pnlValueProperty.Name = "pnlValueProperty";
+            this.pnlValueProperty.Size = new System.Drawing.Size(276, 103);
+            this.pnlValueProperty.TabIndex = 2;
             // 
-            // colProperty
+            // tlpValueProperty
             // 
-            this.colProperty.HeaderText = "Property";
-            this.colProperty.Name = "colProperty";
-            this.colProperty.ReadOnly = true;
-            this.colProperty.Width = 80;
+            this.tlpValueProperty.AutoSize = true;
+            this.tlpValueProperty.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.tlpValueProperty.ColumnCount = 2;
+            this.tlpValueProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            this.tlpValueProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpValueProperty.Controls.Add(this.lblPropKeyName, 0, 0);
+            this.tlpValueProperty.Controls.Add(this.txtPropKeyName, 1, 0);
+            this.tlpValueProperty.Controls.Add(this.lblPropName, 0, 1);
+            this.tlpValueProperty.Controls.Add(this.txtPropName, 1, 1);
+            this.tlpValueProperty.Controls.Add(this.lblPropType, 0, 2);
+            this.tlpValueProperty.Controls.Add(this.cboPropType, 1, 2);
+            this.tlpValueProperty.Controls.Add(this.lblPropOptions, 0, 3);
+            this.tlpValueProperty.Controls.Add(this.txtPropOptions, 1, 3);
+            this.tlpValueProperty.Controls.Add(this.lblPropMin, 0, 4);
+            this.tlpValueProperty.Controls.Add(this.txtPropMin, 1, 4);
+            this.tlpValueProperty.Controls.Add(this.lblPropMax, 0, 5);
+            this.tlpValueProperty.Controls.Add(this.txtPropMax, 1, 5);
+            this.tlpValueProperty.Controls.Add(this.lblPropContent, 0, 6);
+            this.tlpValueProperty.Controls.Add(this.pnlPropContent, 1, 6);
+            this.tlpValueProperty.Controls.Add(this.lblPropDescription, 0, 7);
+            this.tlpValueProperty.Controls.Add(this.txtPropDescription, 1, 7);
+            this.tlpValueProperty.Controls.Add(this.lblPropVisible, 0, 8);
+            this.tlpValueProperty.Controls.Add(this.chkPropVisible, 1, 8);
+            this.tlpValueProperty.Controls.Add(this.lblPropEnable, 0, 9);
+            this.tlpValueProperty.Controls.Add(this.chkPropEnable, 1, 9);
+            this.tlpValueProperty.Dock = System.Windows.Forms.DockStyle.Top;
+            this.tlpValueProperty.Location = new System.Drawing.Point(0, 0);
+            this.tlpValueProperty.Name = "tlpValueProperty";
+            this.tlpValueProperty.RowCount = 10;
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            this.tlpValueProperty.Size = new System.Drawing.Size(259, 306);
+            this.tlpValueProperty.TabIndex = 0;
             // 
-            // colValue
+            // lblPropKeyName
             // 
-            this.colValue.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-            this.colValue.HeaderText = "Value";
-            this.colValue.Name = "colValue";
+            this.lblPropKeyName.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropKeyName.AutoSize = true;
+            this.lblPropKeyName.Location = new System.Drawing.Point(3, 8);
+            this.lblPropKeyName.Name = "lblPropKeyName";
+            this.lblPropKeyName.Size = new System.Drawing.Size(51, 12);
+            this.lblPropKeyName.TabIndex = 0;
+            this.lblPropKeyName.Text = "KeyName";
+            // 
+            // txtPropKeyName
+            // 
+            this.txtPropKeyName.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPropKeyName.Location = new System.Drawing.Point(67, 3);
+            this.txtPropKeyName.Name = "txtPropKeyName";
+            this.txtPropKeyName.ReadOnly = true;
+            this.txtPropKeyName.Size = new System.Drawing.Size(189, 22);
+            this.txtPropKeyName.TabIndex = 1;
+            this.txtPropKeyName.TabStop = false;
+            // 
+            // lblPropName
+            // 
+            this.lblPropName.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropName.AutoSize = true;
+            this.lblPropName.Location = new System.Drawing.Point(3, 36);
+            this.lblPropName.Name = "lblPropName";
+            this.lblPropName.Size = new System.Drawing.Size(32, 12);
+            this.lblPropName.TabIndex = 2;
+            this.lblPropName.Text = "Name";
+            // 
+            // txtPropName
+            // 
+            this.txtPropName.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPropName.Location = new System.Drawing.Point(67, 31);
+            this.txtPropName.Name = "txtPropName";
+            this.txtPropName.Size = new System.Drawing.Size(189, 22);
+            this.txtPropName.TabIndex = 3;
+            this.txtPropName.TextChanged += new System.EventHandler(this.PropertyText_TextChanged);
+            // 
+            // lblPropType
+            // 
+            this.lblPropType.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropType.AutoSize = true;
+            this.lblPropType.Location = new System.Drawing.Point(3, 63);
+            this.lblPropType.Name = "lblPropType";
+            this.lblPropType.Size = new System.Drawing.Size(29, 12);
+            this.lblPropType.TabIndex = 4;
+            this.lblPropType.Text = "Type";
+            // 
+            // cboPropType
+            // 
+            this.cboPropType.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.cboPropType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboPropType.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.cboPropType.FormattingEnabled = true;
+            this.cboPropType.Location = new System.Drawing.Point(67, 59);
+            this.cboPropType.Name = "cboPropType";
+            this.cboPropType.Size = new System.Drawing.Size(189, 20);
+            this.cboPropType.TabIndex = 5;
+            this.cboPropType.SelectedIndexChanged += new System.EventHandler(this.CboPropType_SelectedIndexChanged);
+            // 
+            // lblPropOptions
+            // 
+            this.lblPropOptions.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropOptions.AutoSize = true;
+            this.lblPropOptions.Location = new System.Drawing.Point(3, 90);
+            this.lblPropOptions.Name = "lblPropOptions";
+            this.lblPropOptions.Size = new System.Drawing.Size(41, 12);
+            this.lblPropOptions.TabIndex = 6;
+            this.lblPropOptions.Text = "Options";
+            // 
+            // txtPropOptions
+            // 
+            this.txtPropOptions.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPropOptions.Location = new System.Drawing.Point(67, 85);
+            this.txtPropOptions.Name = "txtPropOptions";
+            this.txtPropOptions.Size = new System.Drawing.Size(189, 22);
+            this.txtPropOptions.TabIndex = 7;
+            this.txtPropOptions.TextChanged += new System.EventHandler(this.PropertyText_TextChanged);
+            this.txtPropOptions.Leave += new System.EventHandler(this.PropertyEditor_Leave);
+            // 
+            // lblPropMin
+            // 
+            this.lblPropMin.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropMin.AutoSize = true;
+            this.lblPropMin.Location = new System.Drawing.Point(3, 118);
+            this.lblPropMin.Name = "lblPropMin";
+            this.lblPropMin.Size = new System.Drawing.Size(24, 12);
+            this.lblPropMin.TabIndex = 8;
+            this.lblPropMin.Text = "Min";
+            // 
+            // txtPropMin
+            // 
+            this.txtPropMin.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPropMin.Location = new System.Drawing.Point(67, 113);
+            this.txtPropMin.Name = "txtPropMin";
+            this.txtPropMin.Size = new System.Drawing.Size(189, 22);
+            this.txtPropMin.TabIndex = 9;
+            this.txtPropMin.TextChanged += new System.EventHandler(this.PropertyText_TextChanged);
+            this.txtPropMin.Leave += new System.EventHandler(this.PropertyEditor_Leave);
+            // 
+            // lblPropMax
+            // 
+            this.lblPropMax.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropMax.AutoSize = true;
+            this.lblPropMax.Location = new System.Drawing.Point(3, 146);
+            this.lblPropMax.Name = "lblPropMax";
+            this.lblPropMax.Size = new System.Drawing.Size(26, 12);
+            this.lblPropMax.TabIndex = 10;
+            this.lblPropMax.Text = "Max";
+            // 
+            // txtPropMax
+            // 
+            this.txtPropMax.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPropMax.Location = new System.Drawing.Point(67, 141);
+            this.txtPropMax.Name = "txtPropMax";
+            this.txtPropMax.Size = new System.Drawing.Size(189, 22);
+            this.txtPropMax.TabIndex = 11;
+            this.txtPropMax.TextChanged += new System.EventHandler(this.PropertyText_TextChanged);
+            this.txtPropMax.Leave += new System.EventHandler(this.PropertyEditor_Leave);
+            // 
+            // lblPropContent
+            // 
+            this.lblPropContent.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropContent.AutoSize = true;
+            this.lblPropContent.Location = new System.Drawing.Point(3, 174);
+            this.lblPropContent.Name = "lblPropContent";
+            this.lblPropContent.Size = new System.Drawing.Size(42, 12);
+            this.lblPropContent.TabIndex = 12;
+            this.lblPropContent.Text = "Content";
+            // 
+            // pnlPropContent
+            // 
+            this.pnlPropContent.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.pnlPropContent.Controls.Add(this.chkPropContent);
+            this.pnlPropContent.Controls.Add(this.cboPropContent);
+            this.pnlPropContent.Controls.Add(this.txtPropContent);
+            this.pnlPropContent.Location = new System.Drawing.Point(67, 169);
+            this.pnlPropContent.Name = "pnlPropContent";
+            this.pnlPropContent.Size = new System.Drawing.Size(189, 22);
+            this.pnlPropContent.TabIndex = 13;
+            // 
+            // chkPropContent
+            // 
+            this.chkPropContent.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.chkPropContent.Location = new System.Drawing.Point(0, 0);
+            this.chkPropContent.Name = "chkPropContent";
+            this.chkPropContent.Size = new System.Drawing.Size(189, 22);
+            this.chkPropContent.TabIndex = 2;
+            this.chkPropContent.UseVisualStyleBackColor = true;
+            this.chkPropContent.Visible = false;
+            this.chkPropContent.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
+            // 
+            // cboPropContent
+            // 
+            this.cboPropContent.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.cboPropContent.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboPropContent.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.cboPropContent.FormattingEnabled = true;
+            this.cboPropContent.Location = new System.Drawing.Point(0, 0);
+            this.cboPropContent.Name = "cboPropContent";
+            this.cboPropContent.Size = new System.Drawing.Size(189, 20);
+            this.cboPropContent.TabIndex = 1;
+            this.cboPropContent.Visible = false;
+            this.cboPropContent.SelectedIndexChanged += new System.EventHandler(this.CboPropContent_SelectedIndexChanged);
+            this.cboPropContent.Leave += new System.EventHandler(this.PropertyEditor_Leave);
+            // 
+            // txtPropContent
+            // 
+            this.txtPropContent.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtPropContent.Location = new System.Drawing.Point(0, 0);
+            this.txtPropContent.Name = "txtPropContent";
+            this.txtPropContent.Size = new System.Drawing.Size(189, 22);
+            this.txtPropContent.TabIndex = 0;
+            this.txtPropContent.TextChanged += new System.EventHandler(this.PropertyText_TextChanged);
+            this.txtPropContent.Leave += new System.EventHandler(this.PropertyEditor_Leave);
+            // 
+            // lblPropDescription
+            // 
+            this.lblPropDescription.AutoSize = true;
+            this.lblPropDescription.Location = new System.Drawing.Point(3, 200);
+            this.lblPropDescription.Margin = new System.Windows.Forms.Padding(3, 6, 3, 0);
+            this.lblPropDescription.Name = "lblPropDescription";
+            this.lblPropDescription.Size = new System.Drawing.Size(58, 12);
+            this.lblPropDescription.TabIndex = 14;
+            this.lblPropDescription.Text = "Description";
+            // 
+            // txtPropDescription
+            // 
+            this.txtPropDescription.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtPropDescription.Location = new System.Drawing.Point(67, 197);
+            this.txtPropDescription.Multiline = true;
+            this.txtPropDescription.Name = "txtPropDescription";
+            this.txtPropDescription.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+            this.txtPropDescription.Size = new System.Drawing.Size(189, 66);
+            this.txtPropDescription.TabIndex = 15;
+            this.txtPropDescription.TextChanged += new System.EventHandler(this.PropertyText_TextChanged);
+            // 
+            // lblPropVisible
+            // 
+            this.lblPropVisible.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropVisible.AutoSize = true;
+            this.lblPropVisible.Location = new System.Drawing.Point(3, 270);
+            this.lblPropVisible.Name = "lblPropVisible";
+            this.lblPropVisible.Size = new System.Drawing.Size(37, 12);
+            this.lblPropVisible.TabIndex = 16;
+            this.lblPropVisible.Text = "Visible";
+            // 
+            // chkPropVisible
+            // 
+            this.chkPropVisible.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.chkPropVisible.AutoSize = true;
+            this.chkPropVisible.Location = new System.Drawing.Point(67, 269);
+            this.chkPropVisible.Name = "chkPropVisible";
+            this.chkPropVisible.Size = new System.Drawing.Size(15, 14);
+            this.chkPropVisible.TabIndex = 17;
+            this.chkPropVisible.UseVisualStyleBackColor = true;
+            this.chkPropVisible.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
+            // 
+            // lblPropEnable
+            // 
+            this.lblPropEnable.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropEnable.AutoSize = true;
+            this.lblPropEnable.Location = new System.Drawing.Point(3, 290);
+            this.lblPropEnable.Name = "lblPropEnable";
+            this.lblPropEnable.Size = new System.Drawing.Size(37, 12);
+            this.lblPropEnable.TabIndex = 18;
+            this.lblPropEnable.Text = "Enable";
+            // 
+            // chkPropEnable
+            // 
+            this.chkPropEnable.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.chkPropEnable.AutoSize = true;
+            this.chkPropEnable.Location = new System.Drawing.Point(67, 289);
+            this.chkPropEnable.Name = "chkPropEnable";
+            this.chkPropEnable.Size = new System.Drawing.Size(15, 14);
+            this.chkPropEnable.TabIndex = 19;
+            this.chkPropEnable.UseVisualStyleBackColor = true;
+            this.chkPropEnable.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
             // 
             // tpScript
             // 
@@ -821,7 +1103,12 @@
             this.tlpConfigBody.ResumeLayout(false);
             this.tlpConfigBody.PerformLayout();
             this.tlpKeyProperty.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.dgvValueProperty)).EndInit();
+            this.pnlValueProperty.ResumeLayout(false);
+            this.pnlValueProperty.PerformLayout();
+            this.tlpValueProperty.ResumeLayout(false);
+            this.tlpValueProperty.PerformLayout();
+            this.pnlPropContent.ResumeLayout(false);
+            this.pnlPropContent.PerformLayout();
             this.tpScript.ResumeLayout(false);
             this.tpScript.PerformLayout();
             this.tpPreview.ResumeLayout(false);
@@ -883,9 +1170,31 @@
         private System.Windows.Forms.TextBox txtSectionComment;
         private System.Windows.Forms.TableLayoutPanel tlpKeyProperty;
         private System.Windows.Forms.ListBox lstKeyList;
-        private System.Windows.Forms.DataGridView dgvValueProperty;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colProperty;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colValue;
+        private System.Windows.Forms.Panel pnlValueProperty;
+        private System.Windows.Forms.TableLayoutPanel tlpValueProperty;
+        private System.Windows.Forms.Label lblPropKeyName;
+        private System.Windows.Forms.TextBox txtPropKeyName;
+        private System.Windows.Forms.Label lblPropName;
+        private System.Windows.Forms.TextBox txtPropName;
+        private System.Windows.Forms.Label lblPropType;
+        private System.Windows.Forms.ComboBox cboPropType;
+        private System.Windows.Forms.Label lblPropOptions;
+        private System.Windows.Forms.TextBox txtPropOptions;
+        private System.Windows.Forms.Label lblPropMin;
+        private System.Windows.Forms.TextBox txtPropMin;
+        private System.Windows.Forms.Label lblPropMax;
+        private System.Windows.Forms.TextBox txtPropMax;
+        private System.Windows.Forms.Label lblPropContent;
+        private System.Windows.Forms.Panel pnlPropContent;
+        private System.Windows.Forms.TextBox txtPropContent;
+        private System.Windows.Forms.ComboBox cboPropContent;
+        private System.Windows.Forms.CheckBox chkPropContent;
+        private System.Windows.Forms.Label lblPropDescription;
+        private System.Windows.Forms.TextBox txtPropDescription;
+        private System.Windows.Forms.Label lblPropVisible;
+        private System.Windows.Forms.CheckBox chkPropVisible;
+        private System.Windows.Forms.Label lblPropEnable;
+        private System.Windows.Forms.CheckBox chkPropEnable;
         private System.Windows.Forms.TabPage tpScript;
         private System.Windows.Forms.TextBox txtScript;
         private System.Windows.Forms.TabPage tpPreview;

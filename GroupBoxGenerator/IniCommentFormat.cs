@@ -19,7 +19,12 @@ namespace GroupBoxGenerator
     /// ;   FCT: 功能測試
     /// ; Min: 1
     /// ; Max: 99
+    /// ; Visible: False
+    /// ; Enable: False
     /// </code>
+    /// <para>
+    /// <c>Visible</c>／<c>Enable</c> 預設為 <c>True</c>，只有 <c>False</c> 時才寫。
+    /// </para>
     /// <para>
     /// 認得出這個格式就照它走（含 <c>Type</c> 與 <c>Min</c>/<c>Max</c>），認不出來才退回值推斷。
     /// 因此 ini → Analysis → ToPlain → ini 是穩定的：手動改過的型別不會在下一次 Analysis 被推斷蓋掉。
@@ -29,7 +34,7 @@ namespace GroupBoxGenerator
     {
         /// <summary>區塊標頭。續行是「不符合這個樣式」的其餘行。</summary>
         private static readonly Regex HeaderPattern = new Regex(
-            @"^(Name|Description|Type|Option|Min|Max)\s*:(.*)$",
+            @"^(Name|Description|Type|Option|Min|Max|Visible|Enable)\s*:(.*)$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>從 <c>Option:</c> 的值裡抓 <c>{a|b|c}</c>。</summary>
@@ -92,6 +97,16 @@ namespace GroupBoxGenerator
                 result.MaxSpecified = true;
             }
 
+            // 讀不出來的值等同沒寫，維持 KeyModel 的預設 True。
+            string visibleText;
+            bool flag;
+            if (blocks.TryGetValue("Visible", out visibleText) && ScriptValidator.TryParseBool(FirstLine(visibleText), out flag))
+                target.Visible = flag;
+
+            string enableText;
+            if (blocks.TryGetValue("Enable", out enableText) && ScriptValidator.TryParseBool(FirstLine(enableText), out flag))
+                target.Enabled = flag;
+
             return result;
         }
 
@@ -131,6 +146,9 @@ namespace GroupBoxGenerator
                 if (!KindRules.IsDefaultMin(key.Kind, key.Min)) lines.Add("; Min: " + KindRules.FormatBound(key.Min));
                 if (!KindRules.IsDefaultMax(key.Kind, key.Max)) lines.Add("; Max: " + KindRules.FormatBound(key.Max));
             }
+
+            if (!key.Visible) lines.Add("; Visible: False");
+            if (!key.Enabled) lines.Add("; Enable: False");
 
             return lines;
         }

@@ -8,7 +8,7 @@ namespace GroupBoxGenerator
     /// <summary>
     /// 驗證 <see cref="GenerationScript"/>。載入腳本時與產碼前各跑一次。
     /// <para>
-    /// 這組驗證假設腳本可能是人手改過的，因此比 dgv 那組更嚴：
+    /// 這組驗證假設腳本可能是人手改過的，因此比屬性表那組更嚴：
     /// 多了識別字合法性與重名檢查。
     /// </para>
     /// </summary>

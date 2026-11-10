@@ -15,6 +15,7 @@ namespace GroupBoxGenerator
         public MainForm()
         {
             InitializeComponent();
+            InitializePropertyEditors();
             _splitBarPosition = new Size((int)(splBody.Width * 0.64), (int)(splBody.Height * 0.64));
             Caption = "GroupBox Generator";
             Title = "GroupBox Generator";
@@ -263,7 +264,7 @@ namespace GroupBoxGenerator
 
         #region Analysis / Rendering / Generator
 
-        /// <summary>dgv 屬性表的列順序，與 ini 註解結構的區塊順序一致。</summary>
+        /// <summary>屬性表的列順序，與 ini 註解結構的區塊順序一致。</summary>
         private enum PropertyRow
         {
             KeyName = 0,
@@ -273,14 +274,19 @@ namespace GroupBoxGenerator
             Min = 4,
             Max = 5,
             Content = 6,
-            Description = 7
+            Description = 7,
+            Visible = 8,
+            Enable = 9
         }
 
-        /// <summary>唯讀 cell 的底色。</summary>
-        private static readonly Color ReadOnlyBackColor = SystemColors.Control;
+        /// <summary>驗證失敗的欄位底色。</summary>
+        private static readonly Color InvalidBackColor = Color.LightPink;
 
-        /// <summary>驗證失敗的 cell 底色。</summary>
-        private static readonly Color InvalidBackColor = Color.MistyRose;
+        /// <summary>每一列的 Label 與編輯控制項，用於整列顯示／隱藏。</summary>
+        private Dictionary<PropertyRow, Control[]> _rowControls;
+
+        /// <summary>目前選取的 Key 中驗證不過的欄位與錯誤訊息。隱藏的列一律不在這裡。</summary>
+        private readonly Dictionary<PropertyRow, string> _fieldErrors = new Dictionary<PropertyRow, string>();
 
         /// <summary>Analysis 的結果，餵 Config 分頁，也是 ToPlain 的來源。</summary>
         private SectionModel _model;
@@ -288,8 +294,8 @@ namespace GroupBoxGenerator
         /// <summary>目前的 Script，Generator 與 Copy 的唯一輸入。</summary>
         private GenerationScript _script;
 
-        /// <summary>切換 Key 時暫停 dgv 事件，避免填表過程觸發驗證。</summary>
-        private bool _suspendGridEvents;
+        /// <summary>程式填表期間暫停屬性表的編輯事件，避免把填表當成使用者修改寫回 model。</summary>
+        private bool _suspendEditorEvents;
 
         /// <summary>
         /// 上一次 Analysis／Update 時 <c>txtTextContent</c> 的內容。
@@ -315,6 +321,16 @@ namespace GroupBoxGenerator
         private string _baselineBaseName;
 
         /// <summary>
+        /// Analysis 成功後、尚未 Update 過。期間 btnUpdate 一律啟用，
+        /// 讓剛分析完的 ini 不必先改任何東西，就能直接 Update 成標準的註解結構。
+        /// <para>
+        /// 刻意不算進 <see cref="HasPendingChanges"/>：那是「放棄修改」警告的依據，
+        /// 只分析過、沒動過任何欄位，重新 Analysis 不該跳警告。
+        /// </para>
+        /// </summary>
+        private bool _awaitingFirstUpdate;
+
+        /// <summary>
         /// 寫一行 Log 到 <c>rtxLogBox</c>。格式為時間戳 + Tab + 內容。
         /// </summary>
         /// <param name="line">要記錄的內容。</param>
@@ -330,18 +346,20 @@ namespace GroupBoxGenerator
         /// <list type="bullet">
         /// <item><c>tbAnalysisResult</c>：有 model 或有 Script（例如只 Load Script）才啟用。</item>
         /// <item><c>btnAnalysis</c>：<c>txtTextContent</c> 與上一次 Analysis／Update 的內容不同才啟用。</item>
-        /// <item><c>btnUpdate</c>：Config 分頁的內容與基準不同才啟用，見 <see cref="HasPendingChanges"/>。</item>
+        /// <item><c>btnUpdate</c>：Analysis 後尚未 Update 過（見 <see cref="_awaitingFirstUpdate"/>），
+        /// 或 Config 分頁的內容與基準不同（見 <see cref="HasPendingChanges"/>）才啟用。</item>
         /// </list>
         /// </summary>
         private void UpdateCommandState()
         {
             tbAnalysisResult.Enabled = _model != null || _script != null;
             btnAnalysis.Enabled = !string.Equals(txtTextContent.Text, _analyzedText, StringComparison.Ordinal);
-            btnUpdate.Enabled = HasPendingChanges();
+            btnUpdate.Enabled = _model != null && (_awaitingFirstUpdate || HasPendingChanges());
         }
 
         /// <summary>
-        /// Config 分頁是否有尚未 Update 的修改：model 反寫的 ini 文字、Namespace、BaseName 任一與基準不同。
+        /// Config 分頁是否有尚未 Update 的修改：model 反寫的 ini 文字（含 Section 註解與各 Key 屬性）、
+        /// Namespace、BaseName 任一與基準不同。
         /// </summary>
         private bool HasPendingChanges()
         {
@@ -372,6 +390,18 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
+        /// Section 註解一改就寫回 model。Update 時會隨 <see cref="IniWriter.Write"/> 寫回 ini 文字，
+        /// 也因此會被 <see cref="HasPendingChanges"/> 視為修改。
+        /// </summary>
+        private void TxtSectionComment_TextChanged(object sender, EventArgs e)
+        {
+            if (_model == null) return;
+
+            _model.Comment = txtSectionComment.Text;
+            UpdateCommandState();
+        }
+
+        /// <summary>
         /// 解析 <c>txtTextContent</c> 的 ini 文字，填滿 Config 分頁，接著自動跑一次 Rendering。
         /// <para>
         /// 自動 Rendering 刻意<b>不切分頁</b>：Analysis 的重點是讓人看 Config，
@@ -391,11 +421,13 @@ namespace GroupBoxGenerator
             txtTextContent.BackColor = SystemColors.Window;
             Log("Analysis start");
 
+            // 先放掉舊 model 再清畫面，清空 txtSectionComment 才不會把空字串寫回舊 model。
+            _model = null;
+            _awaitingFirstUpdate = false;
             txtSectionName.Clear();
             txtSectionComment.Clear();
             lstKeyList.Items.Clear();
-            dgvValueProperty.Rows.Clear();
-            _model = null;
+            ClearPropertyEditors();
 
             IList<string> warnings;
             var model = IniAnalyzer.Parse(txtTextContent.Text, out warnings);
@@ -425,169 +457,198 @@ namespace GroupBoxGenerator
 
             Log("Analysis done");
             ResetChangeBaseline();
+            _awaitingFirstUpdate = true;
             RunRendering(false);
             UpdateCommandState();
         }
 
         /// <summary>
-        /// 切換選取的 Key 時，把該 Key 的八列屬性填進 dgv。
+        /// 屬性表的初始設定：填 Type 下拉的候選值、建立列與控制項的對照，並清空所有欄位。
+        /// </summary>
+        private void InitializePropertyEditors()
+        {
+            cboPropType.Items.AddRange(Enum.GetNames(typeof(ValueKind)));
+
+            _rowControls = new Dictionary<PropertyRow, Control[]>
+            {
+                { PropertyRow.KeyName, new Control[] { lblPropKeyName, txtPropKeyName } },
+                { PropertyRow.Name, new Control[] { lblPropName, txtPropName } },
+                { PropertyRow.Type, new Control[] { lblPropType, cboPropType } },
+                { PropertyRow.Options, new Control[] { lblPropOptions, txtPropOptions } },
+                { PropertyRow.Min, new Control[] { lblPropMin, txtPropMin } },
+                { PropertyRow.Max, new Control[] { lblPropMax, txtPropMax } },
+                { PropertyRow.Content, new Control[] { lblPropContent, pnlPropContent } },
+                { PropertyRow.Description, new Control[] { lblPropDescription, txtPropDescription } },
+                { PropertyRow.Visible, new Control[] { lblPropVisible, chkPropVisible } },
+                { PropertyRow.Enable, new Control[] { lblPropEnable, chkPropEnable } }
+            };
+
+            ClearPropertyEditors();
+        }
+
+        /// <summary>
+        /// 清空屬性表並停用整個面板。沒有選取 Key 時使用。
+        /// </summary>
+        private void ClearPropertyEditors()
+        {
+            _suspendEditorEvents = true;
+            try
+            {
+                txtPropKeyName.Clear();
+                txtPropName.Clear();
+                cboPropType.SelectedIndex = -1;
+                txtPropOptions.Clear();
+                txtPropMin.Clear();
+                txtPropMax.Clear();
+                txtPropContent.Clear();
+                cboPropContent.Items.Clear();
+                chkPropContent.Checked = false;
+                ShowContentEditor(txtPropContent);
+                txtPropDescription.Clear();
+                chkPropVisible.Checked = false;
+                chkPropEnable.Checked = false;
+                ClearFieldMarks();
+            }
+            finally
+            {
+                _suspendEditorEvents = false;
+            }
+
+            pnlValueProperty.Enabled = false;
+        }
+
+        /// <summary>
+        /// 切換選取的 Key 時，把該 Key 的十個屬性填進屬性表，並立即驗證一次。
         /// </summary>
         private void LstKeyList_SelectedIndexChanged(object sender, EventArgs e)
         {
             var key = SelectedKey();
             if (key == null)
             {
-                dgvValueProperty.Rows.Clear();
+                ClearPropertyEditors();
                 return;
             }
 
-            _suspendGridEvents = true;
+            _suspendEditorEvents = true;
             try
             {
-                dgvValueProperty.Rows.Clear();
-                dgvValueProperty.Rows.Add("KeyName", key.KeyName);
-                dgvValueProperty.Rows.Add("Name", key.Name);
-                dgvValueProperty.Rows.Add("Type", key.Kind.ToString());
-                dgvValueProperty.Rows.Add("Options", string.Join(",", key.Options));
-                dgvValueProperty.Rows.Add("Min", KindRules.FormatBound(key.Min));
-                dgvValueProperty.Rows.Add("Max", KindRules.FormatBound(key.Max));
-                dgvValueProperty.Rows.Add("Content", key.Content);
-                dgvValueProperty.Rows.Add("Description", key.Description);
+                txtPropKeyName.Text = key.KeyName;
+                txtPropName.Text = key.Name;
+                cboPropType.SelectedItem = key.Kind.ToString();
+                txtPropOptions.Text = string.Join(",", key.Options);
+                txtPropMin.Text = KindRules.FormatBound(key.Min);
+                txtPropMax.Text = KindRules.FormatBound(key.Max);
+                txtPropDescription.Text = key.Description;
+                chkPropVisible.Checked = key.Visible;
+                chkPropEnable.Checked = key.Enabled;
 
-                var keyNameCell = ValueCell(PropertyRow.KeyName);
-                keyNameCell.ReadOnly = true;
-                keyNameCell.Style.BackColor = ReadOnlyBackColor;
-
-                WithParkedCurrentCell(() =>
-                {
-                    ApplyTypeCell(key);
-                    ApplyContentCell(key);
-                    ApplyRowVisibility(key);
-                });
+                ApplyContentEditor(key);
+                ApplyRowVisibility(key);
+                ClearFieldMarks();
+                RevalidateRows(key);
             }
             finally
             {
-                _suspendGridEvents = false;
+                _suspendEditorEvents = false;
             }
+
+            pnlValueProperty.Enabled = true;
         }
 
         /// <summary>
-        /// 把 Type 那一列換成型別下拉。
+        /// 布林值在 ini 註解上的寫法：<c>True</c>／<c>False</c>。
         /// </summary>
-        private void ApplyTypeCell(KeyModel key)
+        private static string BoolText(bool value)
         {
-            var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
-            cell.Items.AddRange(Enum.GetNames(typeof(ValueKind)));
-            cell.Value = key.Kind.ToString();
-            dgvValueProperty.Rows[(int)PropertyRow.Type].Cells[1] = cell;
+            return value ? "True" : "False";
         }
 
         /// <summary>
-        /// 依 Type 決定 Content 那一列是下拉還是文字框。
+        /// 依 Type 決定 Content 用哪一種編輯控制項：Enum 用下拉、Bool 用勾選框、其餘用文字框。
         /// <para>
         /// <b>Enum 但還沒填 Options 時走文字框</b>，不是空下拉。把 Type 從 Text 改成 Enum 的當下
-        /// 一定還沒有候選值，這時給一個空的 ComboBox cell 等於把人關進死路：
-        /// 下拉選不到東西、原本的值也被清掉，而 Content 又永遠驗不過。
+        /// 一定還沒有候選值，這時給一個空的下拉等於把人關進死路：
+        /// 下拉選不到東西、原本的值也看不到，而 Content 又永遠驗不過。
         /// 文字框至少留著原值，等 Options 填好再換成下拉。
         /// </para>
         /// </summary>
-        private void ApplyContentCell(KeyModel key)
+        private void ApplyContentEditor(KeyModel key)
         {
-            var row = dgvValueProperty.Rows[(int)PropertyRow.Content];
-
             if (key.Kind == ValueKind.Enum && key.Options.Count > 0)
             {
-                var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
-                foreach (var option in key.Options) cell.Items.Add(option);
-                cell.Value = key.Options.Contains(key.Content) ? key.Content : null;
-                row.Cells[1] = cell;
+                cboPropContent.BeginUpdate();
+                cboPropContent.Items.Clear();
+                foreach (var option in key.Options) cboPropContent.Items.Add(option);
+                cboPropContent.EndUpdate();
+                cboPropContent.SelectedIndex = key.Options.IndexOf(key.Content);
+                ShowContentEditor(cboPropContent);
             }
             else if (key.Kind == ValueKind.Bool)
             {
-                var cell = new DataGridViewComboBoxCell { FlatStyle = FlatStyle.Flat };
-                cell.Items.Add("True");
-                cell.Items.Add("False");
                 bool parsed;
                 ScriptValidator.TryParseBool(key.Content, out parsed);
-                cell.Value = parsed ? "True" : "False";
-                row.Cells[1] = cell;
+                chkPropContent.Checked = parsed;
+                ShowContentEditor(chkPropContent);
             }
             else
             {
-                row.Cells[1] = new DataGridViewTextBoxCell { Value = key.Content };
+                var text = key.Content ?? string.Empty;
+                // 內容沒變就不重設，免得游標被移到開頭。
+                if (txtPropContent.Text != text) txtPropContent.Text = text;
+                ShowContentEditor(txtPropContent);
             }
+        }
+
+        /// <summary>
+        /// Content 的三種編輯控制項只顯示 <paramref name="editor"/> 這一個。
+        /// </summary>
+        private void ShowContentEditor(Control editor)
+        {
+            txtPropContent.Visible = editor == txtPropContent;
+            cboPropContent.Visible = editor == cboPropContent;
+            chkPropContent.Visible = editor == chkPropContent;
         }
 
         /// <summary>
         /// 依 Type 隱藏用不到的列：Options 只給 Enum、Min/Max 只給數值型別。
-        /// <para>
-        /// 適用性判斷一律問 <see cref="KindRules"/>，與 ToPlain 的區塊取捨共用同一套規則。
-        /// 呼叫端必須包在 <see cref="WithParkedCurrentCell"/> 裡：隱藏目前 cell 所在的列會擲例外。
-        /// </para>
+        /// 適用性判斷一律問 <see cref="RowApplies"/>，與 ToPlain 的區塊取捨共用 <see cref="KindRules"/>。
         /// </summary>
         private void ApplyRowVisibility(KeyModel key)
         {
-            SetRowVisible(PropertyRow.Options, KindRules.UsesOptions(key.Kind));
-            SetRowVisible(PropertyRow.Min, KindRules.UsesRange(key.Kind));
-            SetRowVisible(PropertyRow.Max, KindRules.UsesRange(key.Kind));
+            SetRowVisible(PropertyRow.Options, RowApplies(PropertyRow.Options, key.Kind));
+            SetRowVisible(PropertyRow.Min, RowApplies(PropertyRow.Min, key.Kind));
+            SetRowVisible(PropertyRow.Max, RowApplies(PropertyRow.Max, key.Kind));
         }
 
         /// <summary>
-        /// 先把游標停到永遠可見的 KeyName 標頭格，執行 <paramref name="action"/>，再把游標放回原位
-        /// （原位所在的列已被隱藏時就留在標頭格）。
-        /// <para>
-        /// 換掉 cell 物件、隱藏列，都不能碰到目前 cell，否則 DataGridView 會擲例外。
-        /// 這一步<b>不能在 <c>CellEndEdit</c>／<c>CellValueChanged</c> 裡直接做</b>：
-        /// 那時改 <c>CurrentCell</c> 會變成 <c>SetCurrentCellAddressCore</c> 的重入呼叫而擲例外。
-        /// 先前用 catch 把例外吞掉，結果列的顯示／隱藏整段沒有生效，畫面停在舊型別上；
-        /// 所以從編輯事件觸發的重建一律用 <c>BeginInvoke</c> 延到事件結束後（見 <see cref="QueueRefreshRows"/>）。
-        /// </para>
+        /// 某一列對指定型別是否有意義。沒有意義的列會被隱藏，也不參與驗證。
         /// </summary>
-        private void WithParkedCurrentCell(Action action)
+        private static bool RowApplies(PropertyRow row, ValueKind kind)
         {
-            var current = dgvValueProperty.CurrentCell;
-            var rowIndex = current == null ? -1 : current.RowIndex;
-            var columnIndex = current == null ? -1 : current.ColumnIndex;
-
-            dgvValueProperty.EndEdit();
-            dgvValueProperty.CurrentCell = dgvValueProperty.Rows[(int)PropertyRow.KeyName].Cells[0];
-
-            action();
-
-            if (rowIndex >= 0 && rowIndex < dgvValueProperty.Rows.Count && dgvValueProperty.Rows[rowIndex].Visible)
+            switch (row)
             {
-                dgvValueProperty.CurrentCell = dgvValueProperty.Rows[rowIndex].Cells[columnIndex];
+                case PropertyRow.Options:
+                    return KindRules.UsesOptions(kind);
+
+                case PropertyRow.Min:
+                case PropertyRow.Max:
+                    return KindRules.UsesRange(kind);
+
+                default:
+                    return true;
             }
         }
 
         /// <summary>
-        /// 設定單列是否顯示。隱藏時順手清掉錯誤標記，免得看不見的紅格擋住 Rendering。
+        /// 設定單列（Label + 編輯控制項）是否顯示。隱藏時順手清掉錯誤標記，免得看不見的紅底擋住 Rendering。
+        /// <para>
+        /// 各列的 RowStyle 都是 AutoSize，整列控制項隱藏後該列高度自動歸零，Tab 也會跳過它。
+        /// </para>
         /// </summary>
         private void SetRowVisible(PropertyRow row, bool visible)
         {
-            dgvValueProperty.Rows[(int)row].Visible = visible;
-            if (visible) return;
-
-            var cell = ValueCell(row);
-            cell.ErrorText = string.Empty;
-            cell.Style.BackColor = dgvValueProperty.DefaultCellStyle.BackColor;
-        }
-
-        /// <summary>
-        /// 取屬性表某一列的 Value 欄 cell。
-        /// </summary>
-        private DataGridViewCell ValueCell(PropertyRow row)
-        {
-            return dgvValueProperty.Rows[(int)row].Cells[1];
-        }
-
-        /// <summary>
-        /// 取某一列 Value 欄的文字。
-        /// </summary>
-        private string ValueText(PropertyRow row)
-        {
-            var value = ValueCell(row).Value;
-            return value == null ? string.Empty : value.ToString();
+            foreach (var control in _rowControls[row]) control.Visible = visible;
+            if (!visible) MarkField(row, null);
         }
 
         /// <summary>
@@ -602,55 +663,86 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 即時驗證編輯中的 cell。不合法就標紅、設 ErrorText 並寫 Log。
-        /// <para>
-        /// <b>刻意不設 <c>e.Cancel</c></b>。擋下離開編輯看似嚴謹，實際上會把人鎖死：
-        /// 有些格子的問題根本不在自己身上——把 Type 改成 Enum 之後 Content 一定驗不過，
-        /// 而要修好它得先去填 Options，偏偏 <c>Cancel</c> 讓游標離不開 Content。
-        /// 改成只標紅、讓人自由移動；真正的關卡是 Rendering／ToPlain 的
-        /// <see cref="HasInvalidCell"/>，以及產碼前的 <see cref="ScriptValidator"/>。
-        /// </para>
+        /// 取某一列目前的文字。Options／Min／Max 讀文字框的原文（要能驗出「解析不了」）；
+        /// Content 讀 model，因為它的編輯控制項會隨 Type 換成下拉或勾選框，而 model 隨時與畫面同步。
         /// </summary>
-        private void DgvValueProperty_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
+        private string ValueText(PropertyRow row)
         {
-            if (_suspendGridEvents || e.ColumnIndex != 1) return;
-            if (e.RowIndex < 0 || e.RowIndex >= dgvValueProperty.Rows.Count) return;
+            switch (row)
+            {
+                case PropertyRow.Options:
+                    return txtPropOptions.Text;
 
-            var key = SelectedKey();
-            if (key == null) return;
+                case PropertyRow.Min:
+                    return txtPropMin.Text;
 
-            var text = e.FormattedValue == null ? string.Empty : e.FormattedValue.ToString();
-            var error = ValidateCell((PropertyRow)e.RowIndex, text, key);
+                case PropertyRow.Max:
+                    return txtPropMax.Text;
 
-            MarkCell((PropertyRow)e.RowIndex, error);
-            if (error != null) Log("ERROR " + key.KeyName + ": " + error);
+                case PropertyRow.Content:
+                    var key = SelectedKey();
+                    return key == null || key.Content == null ? string.Empty : key.Content;
+
+                default:
+                    return string.Empty;
+            }
         }
 
         /// <summary>
-        /// 依驗證結果更新單一 cell 的紅底與 ErrorText。
+        /// 會被標紅的編輯控制項。Content 三種控制項一起標，換型別後紅底才不會停在看不見的那一個上。
+        /// </summary>
+        private Control[] MarkableEditors(PropertyRow row)
+        {
+            switch (row)
+            {
+                case PropertyRow.Options:
+                    return new Control[] { txtPropOptions };
+
+                case PropertyRow.Min:
+                    return new Control[] { txtPropMin };
+
+                case PropertyRow.Max:
+                    return new Control[] { txtPropMax };
+
+                case PropertyRow.Content:
+                    return new Control[] { txtPropContent, cboPropContent, chkPropContent };
+
+                default:
+                    return new Control[0];
+            }
+        }
+
+        /// <summary>
+        /// 依驗證結果更新單一欄位的紅底與錯誤提示（滑鼠停在欄位上可看到錯誤訊息）。
         /// </summary>
         /// <param name="row">要標記的列。</param>
         /// <param name="error">錯誤訊息；<c>null</c> 代表合法，會清掉既有標記。</param>
-        private void MarkCell(PropertyRow row, string error)
+        private void MarkField(PropertyRow row, string error)
         {
-            var cell = ValueCell(row);
+            if (error == null) _fieldErrors.Remove(row);
+            else _fieldErrors[row] = error;
 
-            if (error == null)
+            foreach (var editor in MarkableEditors(row))
             {
-                cell.ErrorText = string.Empty;
-                cell.Style.BackColor = cell.ReadOnly ? ReadOnlyBackColor : dgvValueProperty.DefaultCellStyle.BackColor;
-                return;
+                // Color.Empty 代表回到控制項自己的預設底色。
+                editor.BackColor = error == null ? Color.Empty : InvalidBackColor;
+                ttKeyInfo.SetToolTip(editor, error);
             }
-
-            cell.ErrorText = error;
-            cell.Style.BackColor = InvalidBackColor;
         }
 
         /// <summary>
-        /// 重驗目前顯示中的所有可疑列。
+        /// 清掉所有欄位的錯誤標記。
+        /// </summary>
+        private void ClearFieldMarks()
+        {
+            foreach (PropertyRow row in Enum.GetValues(typeof(PropertyRow))) MarkField(row, null);
+        }
+
+        /// <summary>
+        /// 重驗目前型別下所有可能出錯的列。
         /// <para>
         /// 這些欄位彼此牽連——改 Type 會讓 Content 失效、填好 Options 又會讓它復活、
-        /// 改 Min 可能把 Content 擠出範圍。只驗剛編輯完的那一格，紅底就會停在過期的狀態。
+        /// 改 Min 可能把 Content 擠出範圍。只驗剛編輯的那一格，紅底就會停在過期的狀態。
         /// </para>
         /// </summary>
         private void RevalidateRows(KeyModel key)
@@ -659,44 +751,38 @@ namespace GroupBoxGenerator
 
             foreach (var row in rows)
             {
-                if (!dgvValueProperty.Rows[(int)row].Visible) continue;
-                MarkCell(row, ValidateCell(row, ValueText(row), key));
+                MarkField(row, RowApplies(row, key.Kind) ? ValidateField(row, key) : null);
             }
         }
 
         /// <summary>
-        /// 驗證單一 cell 的新值。合法時回傳 <c>null</c>，否則回傳錯誤訊息。
+        /// 驗證單一欄位目前的值。合法時回傳 <c>null</c>，否則回傳錯誤訊息。
         /// </summary>
-        private string ValidateCell(PropertyRow row, string text, KeyModel key)
+        private string ValidateField(PropertyRow row, KeyModel key)
         {
-            var kind = row == PropertyRow.Type ? ParseKind(text, key.Kind) : key.Kind;
+            var text = ValueText(row);
 
             switch (row)
             {
                 case PropertyRow.Options:
-                    if (KindRules.UsesOptions(kind) && SplitOptions(text).Count == 0)
+                    if (KindRules.UsesOptions(key.Kind) && SplitOptions(text).Count == 0)
                         return "Type is Enum but Options is empty";
                     return null;
 
                 case PropertyRow.Min:
                 case PropertyRow.Max:
-                    if (!KindRules.UsesRange(kind)) return null;
+                    if (!KindRules.UsesRange(key.Kind)) return null;
                     double bound;
                     if (!KindRules.TryParseBound(text, out bound))
                         return "'" + text + "' is not a valid number (use -Inf / Inf for unbounded)";
-                    var min = row == PropertyRow.Min ? bound : BoundOr(PropertyRow.Min, KindRules.DefaultMin(kind));
-                    var max = row == PropertyRow.Max ? bound : BoundOr(PropertyRow.Max, KindRules.DefaultMax(kind));
+                    var min = row == PropertyRow.Min ? bound : BoundOr(PropertyRow.Min, KindRules.DefaultMin(key.Kind));
+                    var max = row == PropertyRow.Max ? bound : BoundOr(PropertyRow.Max, KindRules.DefaultMax(key.Kind));
                     if (min > max)
                         return "Min " + KindRules.FormatBound(min) + " is greater than Max " + KindRules.FormatBound(max);
                     return null;
 
                 case PropertyRow.Content:
-                    return ValidateContent(kind, text);
-
-                case PropertyRow.Type:
-                    if (!Enum.GetNames(typeof(ValueKind)).Contains(text))
-                        return "'" + text + "' is not one of Text/Int/Double/Bool/Enum";
-                    return null;
+                    return ValidateContent(key.Kind, text);
 
                 default:
                     return null;
@@ -754,148 +840,164 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 下拉 cell（Type、Enum／Bool 的 Content）一選就提交，不必等游標離開那一格。
+        /// 文字框一改就寫回 model 並重驗，解析不了的欄位立即變紅底，btnUpdate 也立即反映「內容變了」。
         /// <para>
-        /// DataGridView 預設要離開 cell 才提交值。對 Type 來說，這代表選完新型別後畫面毫無反應，
-        /// 看起來就像表格沒有跟著改。提交後會觸發 <see cref="DgvValueProperty_CellValueChanged"/>。
+        /// <b>不擋輸入、也不擋游標離開</b>。有些欄位的問題根本不在自己身上——把 Type 改成 Enum 之後
+        /// Content 一定驗不過，要修好它得先去填 Options。所以只標紅、讓人自由移動；
+        /// 真正的關卡是 Rendering／Update 的 <see cref="LogFieldErrors"/>，以及產碼前的 <see cref="ScriptValidator"/>。
         /// </para>
         /// </summary>
-        private void DgvValueProperty_CurrentCellDirtyStateChanged(object sender, EventArgs e)
+        private void PropertyText_TextChanged(object sender, EventArgs e)
         {
-            if (_suspendGridEvents) return;
-            if (dgvValueProperty.IsCurrentCellDirty && dgvValueProperty.CurrentCell is DataGridViewComboBoxCell)
-            {
-                dgvValueProperty.CommitEdit(DataGridViewDataErrorContexts.Commit);
-            }
-        }
-
-        /// <summary>
-        /// 下拉 cell 的值一提交就寫回 model：Type 換型別並重建整張表，Content 直接寫回。
-        /// <para>
-        /// 放在這裡而不是 <c>CellEndEdit</c>：下拉一提交就會走到這裡，不用等離開 cell，
-        /// btnUpdate 也能立刻反映「內容變了」。
-        /// 重建本身用 <see cref="QueueRefreshRows"/> 延後執行，理由見 <see cref="WithParkedCurrentCell"/>。
-        /// </para>
-        /// </summary>
-        private void DgvValueProperty_CellValueChanged(object sender, DataGridViewCellEventArgs e)
-        {
-            if (_suspendGridEvents || e.ColumnIndex != 1) return;
+            if (_suspendEditorEvents) return;
 
             var key = SelectedKey();
             if (key == null) return;
 
-            switch ((PropertyRow)e.RowIndex)
+            if (sender == txtPropName)
             {
-                case PropertyRow.Type:
-                    var kind = ParseKind(ValueText(PropertyRow.Type), key.Kind);
-                    if (kind == key.Kind) return;
+                key.Name = txtPropName.Text;
+            }
+            else if (sender == txtPropDescription)
+            {
+                key.Description = txtPropDescription.Text;
+            }
+            else if (sender == txtPropContent)
+            {
+                key.Content = txtPropContent.Text;
+            }
+            else if (sender == txtPropMin)
+            {
+                key.Min = BoundOr(PropertyRow.Min, KindRules.DefaultMin(key.Kind));
+            }
+            else if (sender == txtPropMax)
+            {
+                key.Max = BoundOr(PropertyRow.Max, KindRules.DefaultMax(key.Kind));
+            }
+            else if (sender == txtPropOptions)
+            {
+                key.Options = SplitOptions(txtPropOptions.Text);
+                // Content 下拉的候選來源就是這裡，改完必須重建，否則下拉會停在舊清單。
+                RefreshRows(key, false);
+                return;
+            }
 
-                    key.Kind = kind;
-                    // 換型別等於換一組邊界慣例（Int 用 int 極值、Double 用 ±Inf），舊值留著只會誤導。
-                    key.Min = KindRules.DefaultMin(key.Kind);
-                    key.Max = KindRules.DefaultMax(key.Kind);
-                    QueueRefreshRows(key, true);
-                    break;
+            RevalidateRows(key);
+            UpdateCommandState();
+        }
 
-                case PropertyRow.Content:
-                    key.Content = ValueText(PropertyRow.Content);
-                    break;
+        /// <summary>
+        /// Type 下拉一選就換型別並重建屬性表。
+        /// </summary>
+        private void CboPropType_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_suspendEditorEvents) return;
 
-                default:
-                    return;
+            var key = SelectedKey();
+            if (key == null) return;
+
+            var kind = ParseKind(cboPropType.SelectedItem as string, key.Kind);
+            if (kind == key.Kind) return;
+
+            key.Kind = kind;
+            // 換型別等於換一組邊界慣例（Int 用 int 極值、Double 用 ±Inf），舊值留著只會誤導。
+            key.Min = KindRules.DefaultMin(key.Kind);
+            key.Max = KindRules.DefaultMax(key.Kind);
+            RefreshRows(key, true);
+        }
+
+        /// <summary>
+        /// Enum 的 Content 下拉一選就寫回 model。
+        /// </summary>
+        private void CboPropContent_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (_suspendEditorEvents) return;
+
+            var key = SelectedKey();
+            var selected = cboPropContent.SelectedItem as string;
+            if (key == null || selected == null) return;
+
+            key.Content = selected;
+            RevalidateRows(key);
+            UpdateCommandState();
+        }
+
+        /// <summary>
+        /// Visible／Enable 與 Bool 的 Content 勾選框一改就寫回 model。
+        /// </summary>
+        private void PropertyCheck_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_suspendEditorEvents) return;
+
+            var key = SelectedKey();
+            if (key == null) return;
+
+            if (sender == chkPropVisible)
+            {
+                key.Visible = chkPropVisible.Checked;
+            }
+            else if (sender == chkPropEnable)
+            {
+                key.Enabled = chkPropEnable.Checked;
+            }
+            else if (sender == chkPropContent)
+            {
+                key.Content = BoolText(chkPropContent.Checked);
+                RevalidateRows(key);
             }
 
             UpdateCommandState();
         }
 
         /// <summary>
-        /// 編輯完成後把值寫回 <see cref="_model"/>。Type 由 <see cref="DgvValueProperty_CellValueChanged"/> 處理。
+        /// 離開會驗證的欄位時，若仍不合法就寫一行 Log。
+        /// 放在離開而不是 TextChanged：逐字輸入的中間狀態（例如只打了一個負號）不該洗版。
         /// </summary>
-        private void DgvValueProperty_CellEndEdit(object sender, DataGridViewCellEventArgs e)
+        private void PropertyEditor_Leave(object sender, EventArgs e)
         {
-            if (_suspendGridEvents || e.ColumnIndex != 1) return;
-
             var key = SelectedKey();
             if (key == null) return;
 
-            switch ((PropertyRow)e.RowIndex)
-            {
-                case PropertyRow.Name:
-                    key.Name = ValueText(PropertyRow.Name);
-                    break;
+            PropertyRow row;
+            if (sender == txtPropOptions) row = PropertyRow.Options;
+            else if (sender == txtPropMin) row = PropertyRow.Min;
+            else if (sender == txtPropMax) row = PropertyRow.Max;
+            else row = PropertyRow.Content;
 
-                case PropertyRow.Options:
-                    key.Options = SplitOptions(ValueText(PropertyRow.Options));
-                    // Content 那一格的候選來源就是這裡，改完必須重建，否則下拉會停在舊清單。
-                    QueueRefreshRows(key, false);
-                    break;
-
-                case PropertyRow.Min:
-                    key.Min = BoundOr(PropertyRow.Min, KindRules.DefaultMin(key.Kind));
-                    RevalidateRows(key);
-                    break;
-
-                case PropertyRow.Max:
-                    key.Max = BoundOr(PropertyRow.Max, KindRules.DefaultMax(key.Kind));
-                    RevalidateRows(key);
-                    break;
-
-                case PropertyRow.Content:
-                    key.Content = ValueText(PropertyRow.Content);
-                    break;
-
-                case PropertyRow.Description:
-                    key.Description = ValueText(PropertyRow.Description);
-                    break;
-            }
-
-            UpdateCommandState();
+            string error;
+            if (_fieldErrors.TryGetValue(row, out error)) Log("ERROR " + key.KeyName + ": " + error);
         }
 
         /// <summary>
-        /// 把 <see cref="RefreshRows"/> 排到目前的 dgv 事件結束之後才執行。
+        /// 重建 Content 的編輯控制項、套用列可見性，最後重驗。填表期間關掉事件避免遞迴。
         /// </summary>
-        private void QueueRefreshRows(KeyModel key, bool typeChanged)
-        {
-            BeginInvoke(new Action(() => RefreshRows(key, typeChanged)));
-        }
-
-        /// <summary>
-        /// 重建 Content 那一格、套用列可見性，最後重驗。填表期間關掉事件避免遞迴。
-        /// </summary>
-        /// <param name="key">排程當下選取的 Key。執行時已換成別的 Key 就不做事。</param>
+        /// <param name="key">目前選取的 Key。</param>
         /// <param name="typeChanged">
         /// 是否剛換過型別。是的話把 Min/Max 兩格同步成 <paramref name="key"/> 的新值，
-        /// Bool 的 Content 也同步回 model（下拉只有 True/False，畫面與 model 不能各說各話）。
+        /// Bool 的 Content 也同步回 model（勾選框只有 True/False，畫面與 model 不能各說各話）。
         /// </param>
         private void RefreshRows(KeyModel key, bool typeChanged)
         {
-            if (key != SelectedKey()) return;
-
-            _suspendGridEvents = true;
+            _suspendEditorEvents = true;
             try
             {
-                WithParkedCurrentCell(() =>
+                if (typeChanged)
                 {
-                    if (typeChanged)
-                    {
-                        ValueCell(PropertyRow.Min).Value = KindRules.FormatBound(key.Min);
-                        ValueCell(PropertyRow.Max).Value = KindRules.FormatBound(key.Max);
-                    }
+                    txtPropMin.Text = KindRules.FormatBound(key.Min);
+                    txtPropMax.Text = KindRules.FormatBound(key.Max);
+                }
 
-                    ApplyContentCell(key);
-                    if (typeChanged && key.Kind == ValueKind.Bool) key.Content = ValueText(PropertyRow.Content);
+                ApplyContentEditor(key);
+                if (typeChanged && key.Kind == ValueKind.Bool) key.Content = BoolText(chkPropContent.Checked);
 
-                    ApplyRowVisibility(key);
-                    RevalidateRows(key);
-                });
+                ApplyRowVisibility(key);
+                RevalidateRows(key);
             }
             finally
             {
-                _suspendGridEvents = false;
+                _suspendEditorEvents = false;
             }
 
-            // 換成 Bool 時 Content 會被同步成 True/False，model 又變了一次。
             UpdateCommandState();
         }
 
@@ -916,9 +1018,9 @@ namespace GroupBoxGenerator
                 return false;
             }
 
-            if (HasInvalidCell())
+            if (LogFieldErrors())
             {
-                Log("ERROR grid has invalid cells; fix them before rendering");
+                Log("ERROR property fields have invalid values; fix them before rendering");
                 return false;
             }
 
@@ -973,16 +1075,17 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 檢查屬性表是否還有標紅的 cell。隱藏的列不算，那些欄位對目前 Type 沒有意義。
+        /// 屬性表若還有標紅的欄位，逐一寫進 Log。隱藏的列不算，那些欄位對目前 Type 沒有意義
+        /// （隱藏時已由 <see cref="SetRowVisible"/> 清掉標記）。
         /// </summary>
-        private bool HasInvalidCell()
+        /// <returns>有任何不合法的欄位時為 <c>true</c>。</returns>
+        private bool LogFieldErrors()
         {
-            foreach (DataGridViewRow row in dgvValueProperty.Rows)
-            {
-                if (!row.Visible) continue;
-                if (!string.IsNullOrEmpty(row.Cells[1].ErrorText)) return true;
-            }
-            return false;
+            var key = SelectedKey();
+            if (key == null || _fieldErrors.Count == 0) return false;
+
+            foreach (var error in _fieldErrors.Values) Log("ERROR " + key.KeyName + ": " + error);
+            return true;
         }
 
         /// <summary>
@@ -1007,9 +1110,9 @@ namespace GroupBoxGenerator
                 return;
             }
 
-            if (HasInvalidCell())
+            if (LogFieldErrors())
             {
-                Log("ERROR grid has invalid cells; fix them before updating");
+                Log("ERROR property fields have invalid values; fix them before updating");
                 return;
             }
 
@@ -1022,6 +1125,7 @@ namespace GroupBoxGenerator
             txtTextContent.Text = IniWriter.Write(_model);
             txtTextContent.Select(0, 0);
             ResetChangeBaseline();
+            _awaitingFirstUpdate = false;
             UpdateCommandState();
             Log(string.Format("Update done: {0} keys", _model.Keys.Count));
         }
@@ -1049,7 +1153,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 只讀當下 Script 產出三個 .cs 檔。不讀 dgv、不讀 ini。
+        /// 只讀當下 Script 產出三個 .cs 檔。不讀屬性表、不讀 ini。
         /// 選資料夾前先用 <see cref="ConfirmExport"/> 列出會輸出哪些檔案。
         /// </summary>
         private void BtnExport_Click(object sender, EventArgs e)
@@ -1135,13 +1239,27 @@ namespace GroupBoxGenerator
                 "    " + string.Join("、", presenterContent),
                 string.Empty,
                 "Namespace：" + script.Namespace,
-                "欄位數：" + script.Fields.Count,
+                "欄位數：" + script.Fields.Count + FlagSummary(script),
                 string.Empty,
                 "按「確定」後選擇輸出資料夾。"
             };
 
             return MessageBox.Show(this, string.Join(Environment.NewLine, lines), "Export",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK;
+        }
+
+        /// <summary>
+        /// 欄位數後面的補充說明，例「（隱藏 1、不可修改 2）」。全部可見且可修改時為空字串。
+        /// 隱藏／不可修改的欄位照樣輸出，這裡只是提醒畫面上會少看到或改不了哪些。
+        /// </summary>
+        private static string FlagSummary(GenerationScript script)
+        {
+            var parts = new List<string>();
+            var hidden = script.Fields.Count(x => !x.Visible);
+            var disabled = script.Fields.Count(x => !x.Enabled);
+            if (hidden > 0) parts.Add("隱藏 " + hidden);
+            if (disabled > 0) parts.Add("不可修改 " + disabled);
+            return parts.Count == 0 ? string.Empty : "（" + string.Join("、", parts) + "）";
         }
 
         /// <summary>

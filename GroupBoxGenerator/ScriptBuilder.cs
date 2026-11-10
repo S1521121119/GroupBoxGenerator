@@ -64,7 +64,9 @@ namespace GroupBoxGenerator
                 LabelText = string.IsNullOrEmpty(key.Name) ? NamingHelper.ToDisplayText(key.KeyName) : key.Name,
                 ControlName = NamingHelper.PrefixOf(key.Kind) + identifier,
                 Description = key.Description ?? string.Empty,
-                Content = key.Content ?? string.Empty
+                Content = key.Content ?? string.Empty,
+                Visible = key.Visible,
+                Enabled = key.Enabled
             };
 
             if (KindRules.UsesRange(key.Kind))
@@ -94,10 +96,15 @@ namespace GroupBoxGenerator
 
         /// <summary>
         /// 算出 Label 寬、GroupBox 尺寸與每一列的座標，全部寫進腳本。
+        /// <para>
+        /// <see cref="ScriptField.Visible"/> 為 <c>false</c> 的列<b>不佔位</b>：Label 寬只量可見列，
+        /// 隱藏列拿「下一個可見列會放的位置」當座標但不往下推，GroupBox 高度也只算可見列。
+        /// </para>
         /// </summary>
         private static void ApplyLayout(GenerationScript script, Font labelFont)
         {
-            var labelWidth = LayoutMetrics.MeasureLabelWidth(script.Fields.Select(x => x.LabelText), labelFont);
+            var labelWidth = LayoutMetrics.MeasureLabelWidth(
+                script.Fields.Where(x => x.Visible).Select(x => x.LabelText), labelFont);
             var contentTop = LayoutMetrics.MeasureContentTop(labelFont);
             var ctrlLeft = LayoutMetrics.CtrlLeft(labelWidth);
 
@@ -124,6 +131,8 @@ namespace GroupBoxGenerator
                     Width = labelWidth,
                     Height = LayoutMetrics.LabelHeight
                 };
+
+                if (!field.Visible) continue;
 
                 lastCtrlBottom = ctrlTop + ctrlHeight;
                 ctrlTop = lastCtrlBottom + LayoutMetrics.RowMargin;
