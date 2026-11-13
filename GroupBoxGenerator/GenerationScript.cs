@@ -155,7 +155,7 @@ namespace GroupBoxGenerator
     }
 
     /// <summary>
-    /// 單一欄位。對應畫面上一列，也對應產出程式碼的一組 Update/Get 方法與一個 POCO 屬性。
+    /// 單一欄位。對應畫面上一列，也對應產出程式碼的一組 Set/Get 方法與一個 POCO 屬性。
     /// </summary>
     public class ScriptField
     {
@@ -165,7 +165,7 @@ namespace GroupBoxGenerator
         /// <summary>型別種類，字串形式：<c>Text</c> / <c>Int</c> / <c>Double</c> / <c>Bool</c> / <c>Enum</c>。</summary>
         public string Kind { get; set; }
 
-        /// <summary>POCO 屬性名，也用來組 <c>Update{PropertyName}Value</c> 與 <c>Get{PropertyName}Value</c>。</summary>
+        /// <summary>POCO 屬性名，也用來組 <c>Set{PropertyName}</c> 與 <c>Get{PropertyName}</c>。</summary>
         public string PropertyName { get; set; }
 
         /// <summary>Label 的欄位名。</summary>
@@ -215,7 +215,7 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 是否畫出 Label 與輸入控制項。為 <c>false</c> 時 Preview 不畫，產出的 Designer 兩者都設 <c>Visible = false</c>。
         /// <para>
-        /// 只管畫面：POCO 屬性、Update/Get 方法與 Pull/Push 照樣產生，值仍然進得去、讀得出來。
+        /// 只管畫面：POCO 屬性、Set/Get 方法與 Pull/Push 照樣產生，值仍然進得去、讀得出來。
         /// 排版在產 Script 時就已跳過隱藏列（不佔位），所以這裡的座標只是佔個合法值。
         /// </para>
         /// </summary>

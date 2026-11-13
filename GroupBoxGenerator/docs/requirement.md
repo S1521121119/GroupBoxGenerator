@@ -193,7 +193,7 @@ Voltage_PA_min=3.14
 
 選控制項的原則：**數值（Int／Double）與文字用 TextBox，列舉用 ComboBox，布林用 CheckBox**。
 
-**Visible／Enable 只管畫面**：不論設成什麼，Export 的 POCO 屬性、Update/Get 方法、Presenter 的 Pull/Push 都照樣產生，
+**Visible／Enable 只管畫面**：不論設成什麼，Export 的 POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 都照樣產生，
 隱藏或停用的欄位值仍然進得去、讀得出來。兩列一律顯示、不驗證，一勾就寫回 model。
 
 **用不到的列直接隱藏，不置灰**——置灰只是說「不能改」，隱藏才說得清「這個型別根本沒有這個概念」。
@@ -325,9 +325,9 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
   "BaseName": "General",
   "SectionName": "General",
   "SectionComment": "",
-  "ControlClassName": "GeneralSettingControl",
+  "ControlClassName": "GeneralControl",
   "PresenterClassName": "GeneralPresenter",
-  "SettingClassName": "GeneralSetting",
+  "SettingClassName": "General",
   "Layout": {
     "Pad": 10,
     "LabelGap": 10,
@@ -437,7 +437,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 | `ControlClassName` / `PresenterClassName` / `SettingClassName` | 已推導完的類別名。**改這裡就等於改產出的類別名**，Export 不會從 `BaseName` 重推 |
 | `Layout.*` | 已算好的排版常數與尺寸，Preview 與 Designer 共用同一組數字。`ContentTop` 是標題帶佔掉的高度（跟著字型走） |
 | `Fields[].Kind` | `Text` / `Int` / `Double` / `Bool` / `Enum` |
-| `Fields[].PropertyName` | POCO 屬性名，也用來組 `Update{PropertyName}Value` / `Get{PropertyName}Value` |
+| `Fields[].PropertyName` | POCO 屬性名，也用來組 `Set{PropertyName}` / `Get{PropertyName}` |
 | `Fields[].LabelName` / `ControlName` | Designer 產出的欄位名 |
 | `Fields[].Options` | 僅 Enum 用。`Value` = ini 原字（給 Preview 下拉與 `Enum.Parse`），`Member` = 產出的 enum 成員名 |
 | `Fields[].Content` | 一律存成字串，語意依 `Kind` 解讀。Enum 存 `Value`（非 `Member`） |
@@ -448,7 +448,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 | `Fields[].Visible` | `false` → Preview 不畫 Label 與控制項；Designer 兩者都輸出 `Visible = false`。排版在產 Script 時已跳過隱藏列（不佔位、Label 寬不計入），隱藏列的 `*Bounds` 只是佔位用的合法值 |
 | `Fields[].Enabled` | `false` → 輸入控制項 `Enabled = false`，Label 不動（tooltip 仍可用） |
 
-`Visible`／`Enabled` **只管畫面**：POCO 屬性、Update/Get 方法、Presenter 的 Pull/Push 不論值為何都照樣產生。
+`Visible`／`Enabled` **只管畫面**：POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 不論值為何都照樣產生。
 手改 Script 漏寫這兩個欄位時視為 `true`。
 
 不適用的欄位一律寫 `null`（不省略），讓手改的人一眼看得出有哪些格子可填。
@@ -615,12 +615,12 @@ CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，�
 ```
 將依目前的 Script 輸出以下 3 個檔案：
 
-• GeneralSettingControl.cs
-    UserControl GeneralSettingControl（Update/Get 方法）
-• GeneralSettingControl.Designer.cs
+• GeneralControl.cs
+    UserControl GeneralControl（Set/Get 方法）
+• GeneralControl.Designer.cs
     版面配置（InitializeComponent）
 • GeneralPresenter.cs
-    enum GeneralType、GeneralSetting（POCO）、GeneralPresenter
+    enum GeneralType、General（POCO）、GeneralPresenter
 
 Namespace：CustomSetting
 欄位數：5
@@ -636,7 +636,7 @@ Namespace：CustomSetting
 檔名與類別名一律取自 Script（`ControlClassName` 等），不從 `BaseName` 重推：
 
 ```
-{ControlClassName}.cs           class {ControlClassName} : UserControl（Update/Get 方法 + Presenter 建立）
+{ControlClassName}.cs           class {ControlClassName} : UserControl（Set/Get 方法 + Presenter 建立）
 {ControlClassName}.Designer.cs  InitializeComponent()（版面；內部 GroupBox 欄位取 Layout.GroupBoxName）
 {PresenterClassName}.cs         enum {EnumTypeName} / class {SettingClassName} (POCO) / class {PresenterClassName}
 ```
@@ -654,8 +654,8 @@ Config 分頁提供 `BaseName` 一欄（預設 `PascalCase(Section)`），產 Sc
 
 | 角色 | 樣式 | 例（Section=General） | Script 欄位 |
 |---|---|---|---|
-| UserControl | `{Base}SettingControl` | `GeneralSettingControl` | `ControlClassName` |
-| POCO | `{Base}Setting` | `GeneralSetting` | `SettingClassName` |
+| UserControl | `{Base}Control` | `GeneralControl` | `ControlClassName` |
+| POCO | `{Base}` | `General` | `SettingClassName` |
 | Presenter | `{Base}Presenter` | `GeneralPresenter` | `PresenterClassName` |
 | enum | `{Base}{Key}` | `GeneralType` | `Fields[].EnumTypeName` |
 
@@ -679,12 +679,12 @@ Config 分頁提供 `BaseName` 一欄（預設 `PascalCase(Section)`），產 Sc
 所有對 UI 元件的讀寫都走 `InvokeRequired` / `Invoke` 遞迴自呼叫的固定結構，**逐 Field 一組方法**，且**一律用 `Action` + 局部變數捱回**（不用 `Func`）。方法住在 UserControl（控制項維持 `private`，**不改 `internal`**）：
 
 ```csharp
-// GeneralSettingControl.cs
-public void UpdateTypeValue(GeneralType value)
+// GeneralControl.cs
+public void SetType(GeneralType value)
 {
     if (cmbType.InvokeRequired)
     {
-        cmbType.Invoke(new Action(() => UpdateTypeValue(value)));
+        cmbType.Invoke(new Action(() => SetType(value)));
     }
     else
     {
@@ -692,12 +692,12 @@ public void UpdateTypeValue(GeneralType value)
     }
 }
 
-public GeneralType GetTypeValue()
+public new GeneralType GetType()
 {
     var result = default(GeneralType);
     if (cmbType.InvokeRequired)
     {
-        cmbType.Invoke(new Action(() => result = GetTypeValue()));
+        cmbType.Invoke(new Action(() => result = GetType()));
     }
     else
     {
@@ -707,17 +707,17 @@ public GeneralType GetTypeValue()
 }
 ```
 
-方法名為 `Update{PropertyName}Value` / `Get{PropertyName}Value`，控制項名取 `ControlName`。
+方法名為 `Set{PropertyName}` / `Get{PropertyName}`，控制項名取 `ControlName`。
 
 ### UserControl 對外介面
 
-**不產強型別 property**，只有上述 Update/Get 方法，外加公開 Presenter：
+**不產強型別 property**，只有上述 Set/Get 方法，外加公開 Presenter：
 
 ```csharp
 private readonly GeneralPresenter _presenter;
 public GeneralPresenter Presenter => _presenter;
 
-public GeneralSettingControl()
+public GeneralControl()
 {
     InitializeComponent();
     _presenter = new GeneralPresenter(this);
@@ -727,43 +727,43 @@ public GeneralSettingControl()
 宿主用法：
 
 ```csharp
-ctrl.UpdateTypeValue(GeneralType.Real);   // 單一 Key
+ctrl.SetType(GeneralType.Real);   // 單一 Key
 ctrl.Presenter.Pull();                    // 整組
 var s = ctrl.Presenter.Setting;
 ```
 
 ### Presenter 內容
 
-持有 `_view` 與 `_setting`，公開 `Setting`，並產生 Pull（View → Setting）/ Push（Setting → View），內部只是把 Update/Get 方法串起來。
+持有 `_view` 與 `_setting`，公開 `Setting`，並產生 Pull（View → Setting）/ Push（Setting → View），內部只是把 Set/Get 方法串起來。
 
 ```csharp
 public class GeneralPresenter
 {
-    private readonly GeneralSettingControl _view;
-    private GeneralSetting _setting = new GeneralSetting();
+    private readonly GeneralControl _view;
+    private General _setting = new General();
 
-    public GeneralSetting Setting
+    public General Setting
     {
         get => _setting;
         set => _setting = value;
     }
 
-    public GeneralPresenter(GeneralSettingControl view)
+    public GeneralPresenter(GeneralControl view)
     {
         _view = view;
     }
 
     public void Pull()   // View → Setting
     {
-        _setting.LastMacAddress = _view.GetLastMacAddressValue();
-        _setting.Type = _view.GetTypeValue();
+        _setting.LastMacAddress = _view.GetLastMacAddress();
+        _setting.Type = _view.GetType();
         // ...
     }
 
     public void Push()   // Setting → View
     {
-        _view.UpdateLastMacAddressValue(_setting.LastMacAddress);
-        _view.UpdateTypeValue(_setting.Type);
+        _view.SetLastMacAddress(_setting.LastMacAddress);
+        _view.SetType(_setting.Type);
         // ...
     }
 }
@@ -790,8 +790,8 @@ public class GeneralPresenter
 [2026-08-21 14:03:20.155]	Rendering done
 [2026-08-21 14:04:02.008]	Script loaded: D:\tmp\General.gbscript.json (5 fields)
 [2026-08-21 14:04:31.771]	Export start (from script)
-[2026-08-21 14:04:35.902]	Wrote D:\out\GeneralSettingControl.cs
-[2026-08-21 14:04:35.904]	Wrote D:\out\GeneralSettingControl.Designer.cs
+[2026-08-21 14:04:35.902]	Wrote D:\out\GeneralControl.cs
+[2026-08-21 14:04:35.904]	Wrote D:\out\GeneralControl.Designer.cs
 [2026-08-21 14:04:35.906]	Wrote D:\out\GeneralPresenter.cs
 [2026-08-21 14:04:35.907]	Export done
 ```
@@ -1065,7 +1065,7 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 |---|---|---|
 | Export 輸出 | UserControl 三檔：`.cs` + `.Designer.cs` + `Presenter.cs` | 直接加進 WinForms 專案即可用，Visual Studio 設計工具能開啟 |
 | UserControl 基底 | `UserControl`，內含一個 GroupBox | 宿主整塊放置、可 Dock；GroupBox 負責標題與外框 |
-| UserControl 對外 | 只有 `Update{X}Value`／`Get{X}Value` 方法與 `Presenter` | 每個方法自帶跨執行緒處理，宿主不必自己 Invoke |
+| UserControl 對外 | 只有 `Set{X}`／`Get{X}` 方法與 `Presenter` | 每個方法自帶跨執行緒處理，宿主不必自己 Invoke |
 | 控制項可見度 | `private` | 外部只能經由方法存取，執行緒安全有保證 |
 | Invoke 讀值寫法 | `Action` + 局部變數 | 讀、寫兩種方法的結構一致 |
 | Presenter 取得控制項 | 不取，只呼叫 UserControl 的方法 | Presenter 不碰控制項，與畫面解耦 |

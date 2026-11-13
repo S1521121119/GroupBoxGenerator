@@ -30,9 +30,9 @@ namespace GroupBoxGenerator
                 BaseName = baseName,
                 SectionName = model.Name,
                 SectionComment = model.Comment,
-                ControlClassName = baseName + "SettingControl",
+                ControlClassName = baseName + "Control",
                 PresenterClassName = baseName + "Presenter",
-                SettingClassName = baseName + "Setting"
+                SettingClassName = baseName
             };
 
             foreach (var key in model.Keys)

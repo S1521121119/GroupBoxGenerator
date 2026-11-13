@@ -76,7 +76,7 @@ namespace GroupBoxGenerator
         /// 是否畫出這一列（Label 與輸入控制項），對應註解結構的 <c>; Visible:</c>。
         /// <para>
         /// 只影響畫面：為 <c>false</c> 時 Preview 不畫、排版不佔位，產出的 Designer 設 <c>Visible = false</c>；
-        /// POCO 屬性與 Update/Get 方法照樣產生。
+        /// POCO 屬性與 Set/Get 方法照樣產生。
         /// </para>
         /// </summary>
         public bool Visible { get; set; }
@@ -85,7 +85,7 @@ namespace GroupBoxGenerator
         /// 輸入控制項可否修改，對應註解結構的 <c>; Enable:</c>。
         /// <para>
         /// 只影響畫面：為 <c>false</c> 時控制項設 <c>Enabled = false</c>（Label 不動，tooltip 才看得到）；
-        /// POCO 屬性與 Update/Get 方法照樣產生。
+        /// POCO 屬性與 Set/Get 方法照樣產生。
         /// </para>
         /// </summary>
         public bool Enabled { get; set; }

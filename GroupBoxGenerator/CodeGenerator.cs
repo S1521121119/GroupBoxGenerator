@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -33,7 +34,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 產生 <c>{ControlClassName}.cs</c>：UserControl 本體、公開的 Presenter 與逐欄位的 Update/Get 方法。
+        /// 產生 <c>{ControlClassName}.cs</c>：UserControl 本體、公開的 Presenter 與逐欄位的 Set/Get 方法。
         /// </summary>
         public static string GenerateControl(GenerationScript script)
         {
@@ -67,7 +68,7 @@ namespace GroupBoxGenerator
 
             foreach (var field in script.Fields)
             {
-                AppendUpdateMethod(builder, field);
+                AppendSetMethod(builder, field);
                 AppendGetMethod(builder, field);
             }
 
@@ -77,9 +78,9 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 產出單一欄位的 Update 方法（Setting → View），使用 <c>Action</c> 遞迴自呼叫的固定結構。
+        /// 產出單一欄位的 Set 方法（Setting → View），使用 <c>Action</c> 遞迴自呼叫的固定結構。
         /// </summary>
-        private static void AppendUpdateMethod(StringBuilder builder, ScriptField field)
+        private static void AppendSetMethod(StringBuilder builder, ScriptField field)
         {
             var control = field.ControlName;
 
@@ -87,11 +88,11 @@ namespace GroupBoxGenerator
             builder.AppendLine("        /// <summary>");
             builder.AppendLine("        /// 寫入 " + field.KeyName + " 的值。可從任意執行緒呼叫。");
             builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public void Update" + field.PropertyName + "Value(" + ClrTypeOf(field) + " value)");
+            builder.AppendLine("        public " + NewModifier(field, "Set") + "void Set" + field.PropertyName + "(" + ClrTypeOf(field) + " value)");
             builder.AppendLine("        {");
             builder.AppendLine("            if (" + control + ".InvokeRequired)");
             builder.AppendLine("            {");
-            builder.AppendLine("                " + control + ".Invoke(new Action(() => Update" + field.PropertyName + "Value(value)));");
+            builder.AppendLine("                " + control + ".Invoke(new Action(() => Set" + field.PropertyName + "(value)));");
             builder.AppendLine("            }");
             builder.AppendLine("            else");
             builder.AppendLine("            {");
@@ -112,12 +113,12 @@ namespace GroupBoxGenerator
             builder.AppendLine("        /// <summary>");
             builder.AppendLine("        /// 讀出 " + field.KeyName + " 目前的值。可從任意執行緒呼叫。");
             builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public " + clrType + " Get" + field.PropertyName + "Value()");
+            builder.AppendLine("        public " + NewModifier(field, "Get") + clrType + " Get" + field.PropertyName + "()");
             builder.AppendLine("        {");
             builder.AppendLine("            var result = default(" + clrType + ");");
             builder.AppendLine("            if (" + control + ".InvokeRequired)");
             builder.AppendLine("            {");
-            builder.AppendLine("                " + control + ".Invoke(new Action(() => result = Get" + field.PropertyName + "Value()));");
+            builder.AppendLine("                " + control + ".Invoke(new Action(() => result = Get" + field.PropertyName + "()));");
             builder.AppendLine("            }");
             builder.AppendLine("            else");
             builder.AppendLine("            {");
@@ -259,7 +260,7 @@ namespace GroupBoxGenerator
         /// 產出單一輸入控制項的 Designer 片段。
         /// <para>
         /// <c>Enabled</c>／<c>Visible</c> 只在 <c>false</c> 時輸出，與 Visual Studio 只序列化非預設值的行為一致。
-        /// 控制項本身一律產生：Update/Get 方法要靠它存取值。
+        /// 控制項本身一律產生：Set/Get 方法要靠它存取值。
         /// </para>
         /// </summary>
         private static void AppendControlDesigner(StringBuilder builder, ScriptField field, int tabIndex)
@@ -351,7 +352,7 @@ namespace GroupBoxGenerator
                 {
                     var option = field.Options[i];
                     var separator = i == field.Options.Count - 1 ? string.Empty : ",";
-                    builder.AppendLine("        /// <summary>ini 值 " + option.Value + "。</summary>");
+                    AppendSummary(builder, "        ", "ini 值 " + option.Value + "。");
                     builder.AppendLine("        " + option.Member + separator);
                     if (separator.Length > 0) builder.AppendLine();
                 }
@@ -359,16 +360,16 @@ namespace GroupBoxGenerator
                 builder.AppendLine();
             }
 
-            builder.AppendLine("    /// <summary>");
-            builder.AppendLine("    /// " + script.SectionName + " 的設定值。");
-            builder.AppendLine("    /// </summary>");
+            AppendSummary(builder, "    ", string.IsNullOrWhiteSpace(script.SectionComment)
+                ? script.SectionName + " 的設定值。"
+                : script.SectionComment);
             builder.AppendLine("    public class " + script.SettingClassName);
             builder.AppendLine("    {");
             for (var i = 0; i < script.Fields.Count; i++)
             {
                 var field = script.Fields[i];
                 if (i > 0) builder.AppendLine();
-                builder.AppendLine("        /// <summary>" + (string.IsNullOrEmpty(field.Description) ? field.KeyName : FirstLine(field.Description)) + "</summary>");
+                AppendSummary(builder, "        ", string.IsNullOrWhiteSpace(field.Description) ? field.KeyName : field.Description);
                 builder.AppendLine("        public " + ClrTypeOf(field) + " " + field.PropertyName + " { get; set; }");
             }
             builder.AppendLine("    }");
@@ -406,7 +407,7 @@ namespace GroupBoxGenerator
             builder.AppendLine("        {");
             foreach (var field in script.Fields)
             {
-                builder.AppendLine("            _setting." + field.PropertyName + " = _view.Get" + field.PropertyName + "Value();");
+                builder.AppendLine("            _setting." + field.PropertyName + " = _view.Get" + field.PropertyName + "();");
             }
             builder.AppendLine("        }");
             builder.AppendLine();
@@ -417,7 +418,7 @@ namespace GroupBoxGenerator
             builder.AppendLine("        {");
             foreach (var field in script.Fields)
             {
-                builder.AppendLine("            _view.Update" + field.PropertyName + "Value(_setting." + field.PropertyName + ");");
+                builder.AppendLine("            _view.Set" + field.PropertyName + "(_setting." + field.PropertyName + ");");
             }
             builder.AppendLine("        }");
             builder.AppendLine("    }");
@@ -426,7 +427,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 取欄位對應的 CLR 型別名，用於 POCO 屬性與 Update/Get 方法簽章。
+        /// 取欄位對應的 CLR 型別名，用於 POCO 屬性與 Set/Get 方法簽章。
         /// </summary>
         private static string ClrTypeOf(ScriptField field)
         {
@@ -435,6 +436,26 @@ namespace GroupBoxGenerator
             if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "int";
             if (ScriptKind.Is(field.Kind, ScriptKind.Double)) return "double";
             return "string";
+        }
+
+        /// <summary>
+        /// 繼承自 <c>UserControl</c>（含 <c>object</c>）的無參數 <c>Get…()</c> 方法名，去掉 <c>Get</c> 前綴。
+        /// 欄位的 Get 方法與它們同名時必須加 <c>new</c>，否則會出現 CS0108 警告。
+        /// </summary>
+        private static readonly string[] InheritedGetters = { "Type", "HashCode", "ContainerControl", "AutoSizeMode", "TopLevel" };
+
+        /// <summary>
+        /// 欄位的 Set/Get 方法簽章若與 <c>UserControl</c> 繼承來的成員相同，回傳 <c>"new "</c>；否則回傳空字串。
+        /// </summary>
+        /// <param name="field">所屬欄位。</param>
+        /// <param name="verb"><c>"Get"</c> 或 <c>"Set"</c>。</param>
+        private static string NewModifier(ScriptField field, string verb)
+        {
+            if (verb == "Get")
+                return InheritedGetters.Contains(field.PropertyName, StringComparer.Ordinal) ? "new " : string.Empty;
+
+            // Control.SetTopLevel(bool) 是唯一與單一 bool 參數同簽章的繼承 Set 方法。
+            return field.PropertyName == "TopLevel" && ScriptKind.Is(field.Kind, ScriptKind.Bool) ? "new " : string.Empty;
         }
 
         /// <summary>
@@ -577,12 +598,54 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 取多行文字的第一行，供 XML 註解使用。
+        /// 產出 XML 文件註解的 <c>&lt;summary&gt;</c> 區塊。
+        /// <para>
+        /// <c>&lt;summary&gt;</c> 與 <c>&lt;/summary&gt;</c> 各占一行；空行略過。只有一行時直接輸出，
+        /// 多行時每行各包一組 <c>&lt;para&gt;</c>（IntelliSense 才會分行顯示），保留原本的行序。並逸出 <c>&amp;</c>、<c>&lt;</c>、<c>&gt;</c>（ini 說明常含 <c>&lt;KEY&gt;</c> 之類的字樣）。
+        /// </para>
         /// </summary>
-        private static string FirstLine(string text)
+        /// <param name="builder">輸出目標。</param>
+        /// <param name="indent">註解前的縮排。</param>
+        /// <param name="text">註解內容，可為多行。</param>
+        private static void AppendSummary(StringBuilder builder, string indent, string text)
         {
-            var lines = (text ?? string.Empty).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
-            return lines.Length > 0 ? lines[0] : string.Empty;
+            builder.AppendLine(indent + "/// <summary>");
+
+            // 1. 先過濾並收集所有非空白的有效行
+            var validLines = new List<string>();
+            foreach (var line in (text ?? string.Empty).Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+            {
+                var trimmed = line.Trim();
+                if (trimmed.Length > 0)
+                {
+                    validLines.Add(trimmed);
+                }
+            }
+
+            // 2. 判斷行數，決定是否加上 <para>
+            if (validLines.Count == 1)
+            {
+                // 只有一行：直接輸出
+                builder.AppendLine(indent + "/// " + EscapeXml(validLines[0]));
+            }
+            else
+            {
+                // 多行：每一行都用 <para> 包起來
+                foreach (var line in validLines)
+                {
+                    builder.AppendLine(indent + "/// <para>" + EscapeXml(line) + "</para>");
+                }
+            }
+
+            builder.AppendLine(indent + "/// </summary>");
+        }
+
+        /// <summary>
+        /// 逸出 XML 文件註解中的特殊字元。
+        /// </summary>
+        private static string EscapeXml(string text)
+        {
+            return text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
 
         /// <summary>

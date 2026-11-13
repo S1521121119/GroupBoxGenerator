@@ -25,9 +25,9 @@ GroupBox 內每個設定值占一列：**左邊右對齊的 Label + 右邊固定
 
 | 檔案 | 內容 |
 |---|---|
-| `{Base}SettingControl.cs` | `UserControl` 本體，每個欄位一組執行緒安全的 `Update…Value` / `Get…Value` 方法 |
-| `{Base}SettingControl.Designer.cs` | `InitializeComponent()`，所有座標都是**寫死的整數** |
-| `{Base}Presenter.cs` | 各 enum 型別、POCO（`{Base}Setting`）、Presenter（`Pull` / `Push`） |
+| `{Base}Control.cs` | `UserControl` 本體，每個欄位一組執行緒安全的 `Set…` / `Get…` 方法 |
+| `{Base}Control.Designer.cs` | `InitializeComponent()`，所有座標都是**寫死的整數** |
+| `{Base}Presenter.cs` | 各 enum 型別、POCO（`{Base}`）、Presenter（`Pull` / `Push`） |
 
 ---
 
@@ -80,11 +80,11 @@ GroupBox 內每個設定值占一列：**左邊右對齊的 Label + 右邊固定
 | Label 欄位名 | `lbl` + Identifier | `lblLastMacAddress` |
 | 控制項欄位名 | 型別前綴 + Identifier | `txtLastMacAddress` |
 | POCO 屬性名 | Identifier | `LastMacAddress` |
-| 方法名 | `Update{Identifier}Value` / `Get{Identifier}Value` | `UpdateLastMacAddressValue` |
+| 方法名 | `Set{Identifier}` / `Get{Identifier}` | `SetLastMacAddress` |
 | GroupBox 欄位名 | `gbx` + PascalCase(Section) | `gbxGeneral` |
 | GroupBox.Text | Section 原名 | `General` |
-| UserControl 類別 | `{Base}SettingControl` | `GeneralSettingControl` |
-| POCO 類別 | `{Base}Setting` | `GeneralSetting` |
+| UserControl 類別 | `{Base}Control` | `GeneralControl` |
+| POCO 類別 | `{Base}` | `General` |
 | Presenter 類別 | `{Base}Presenter` | `GeneralPresenter` |
 | enum 型別 | `{Base}{Identifier}` | `GeneralType`（Key=`type`） |
 | enum 成員 | 候選值做 Identifier 轉換 | `mock` → `Mock` |
@@ -222,7 +222,7 @@ GroupBox 內從 0 起算，**依列順序 Label、控制項交替遞增**：第 
 
 ---
 
-## Step 6：寫 `{Base}SettingControl.Designer.cs`
+## Step 6：寫 `{Base}Control.Designer.cs`
 
 順序固定：
 1. 建立 GroupBox，再依列順序建立每列的 Label 與控制項。
@@ -237,7 +237,7 @@ GroupBox 內從 0 起算，**依列順序 Label、控制項交替遞增**：第 
 ```csharp
 namespace CustomSetting
 {
-    partial class GeneralSettingControl
+    partial class GeneralControl
     {
         /// <summary>
         /// Required designer variable.
@@ -413,12 +413,12 @@ namespace CustomSetting
             this.chkEnableTrace.Text = "";
             this.chkEnableTrace.UseVisualStyleBackColor = true;
             // 
-            // GeneralSettingControl
+            // GeneralControl
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.Controls.Add(this.gbxGeneral);
-            this.Name = "GeneralSettingControl";
+            this.Name = "GeneralControl";
             this.Size = new System.Drawing.Size(297, 162);
             this.gbxGeneral.ResumeLayout(false);
             this.gbxGeneral.PerformLayout();
@@ -449,10 +449,10 @@ namespace CustomSetting
 
 ---
 
-## Step 7：寫 `{Base}SettingControl.cs`
+## Step 7：寫 `{Base}Control.cs`
 
 規則：
-- **不產生強型別 property**，對外只有逐欄位的 `Update…Value` / `Get…Value` 方法，加上公開的 `Presenter`。
+- **不產生強型別 property**，對外只有逐欄位的 `Set…` / `Get…` 方法，加上公開的 `Presenter`。
 - 每個方法都用 `InvokeRequired` + `Invoke(new Action(...))` **遞迴自呼叫**的固定結構。
 - Get 方法一律用區域變數 `result` 捱回，**不用 `Func<T>`**。
 
@@ -473,7 +473,7 @@ namespace CustomSetting
     /// <summary>
     /// General 設定的輸入介面。
     /// </summary>
-    public partial class GeneralSettingControl : UserControl
+    public partial class GeneralControl : UserControl
     {
         private readonly GeneralPresenter _presenter;
 
@@ -485,7 +485,7 @@ namespace CustomSetting
         /// <summary>
         /// 建立控制項並掛上 Presenter。
         /// </summary>
-        public GeneralSettingControl()
+        public GeneralControl()
         {
             InitializeComponent();
             _presenter = new GeneralPresenter(this);
@@ -494,11 +494,11 @@ namespace CustomSetting
         /// <summary>
         /// 寫入 type 的值。可從任意執行緒呼叫。
         /// </summary>
-        public void UpdateTypeValue(GeneralType value)
+        public void SetType(GeneralType value)
         {
             if (cmbType.InvokeRequired)
             {
-                cmbType.Invoke(new Action(() => UpdateTypeValue(value)));
+                cmbType.Invoke(new Action(() => SetType(value)));
             }
             else
             {
@@ -509,12 +509,12 @@ namespace CustomSetting
         /// <summary>
         /// 讀出 type 目前的值。可從任意執行緒呼叫。
         /// </summary>
-        public GeneralType GetTypeValue()
+        public new GeneralType GetType()
         {
             var result = default(GeneralType);
             if (cmbType.InvokeRequired)
             {
-                cmbType.Invoke(new Action(() => result = GetTypeValue()));
+                cmbType.Invoke(new Action(() => result = GetType()));
             }
             else
             {
@@ -542,42 +542,52 @@ namespace CustomSetting
     /// </summary>
     public enum GeneralType
     {
-        /// <summary>ini 值 mock。</summary>
+        /// <summary>
+        /// ini 值 mock。
+        /// </summary>
         Mock,
 
-        /// <summary>ini 值 real。</summary>
+        /// <summary>
+        /// ini 值 real。
+        /// </summary>
         Real,
 
-        /// <summary>ini 值 sim。</summary>
+        /// <summary>
+        /// ini 值 sim。
+        /// </summary>
         Sim
     }
 
     /// <summary>
-    /// General 的設定值。
+    /// General 的設定值（Section 有註解時改用 Section 註解）。
     /// </summary>
-    public class GeneralSetting
+    public class General
     {
-        /// <summary>上次連線的網卡位址</summary>
+        /// <summary>
+        /// 上次連線的網卡位址
+        /// </summary>
         public string LastMacAddress { get; set; }
 
-        /// <summary>連線型態 預設 mock</summary>
+        /// <summary>
+        /// 連線型態 預設 mock
+        /// </summary>
         public GeneralType Type { get; set; }
 
-        // …每個欄位一個屬性；summary 取 Description 第一行，空白時改用 KeyName…
+        // …每個欄位一個屬性；summary 取完整 Description（<summary> 與 </summary> 各占一行；多行時每行包一組 <para>），空白時改用 KeyName…
     }
 
     /// <summary>
-    /// 在 GeneralSettingControl 與 GeneralSetting 之間搬值。
+    /// 在 GeneralControl 與 General 之間搬值。
     /// </summary>
     public class GeneralPresenter
     {
-        private readonly GeneralSettingControl _view;
-        private GeneralSetting _setting = new GeneralSetting();
+        private readonly GeneralControl _view;
+        private General _setting = new General();
 
         /// <summary>
         /// 目前持有的設定值。
         /// </summary>
-        public GeneralSetting Setting
+        public General Setting
         {
             get => _setting;
             set => _setting = value;
@@ -586,7 +596,7 @@ namespace CustomSetting
         /// <summary>
         /// 綁定到指定的控制項。
         /// </summary>
-        public GeneralPresenter(GeneralSettingControl view)
+        public GeneralPresenter(GeneralControl view)
         {
             _view = view;
         }
@@ -596,8 +606,8 @@ namespace CustomSetting
         /// </summary>
         public void Pull()
         {
-            _setting.LastMacAddress = _view.GetLastMacAddressValue();
-            _setting.Type = _view.GetTypeValue();
+            _setting.LastMacAddress = _view.GetLastMacAddress();
+            _setting.Type = _view.GetType();
             // …
         }
 
@@ -606,8 +616,8 @@ namespace CustomSetting
         /// </summary>
         public void Push()
         {
-            _view.UpdateLastMacAddressValue(_setting.LastMacAddress);
-            _view.UpdateTypeValue(_setting.Type);
+            _view.SetLastMacAddress(_setting.LastMacAddress);
+            _view.SetType(_setting.Type);
             // …
         }
     }
@@ -619,7 +629,7 @@ namespace CustomSetting
 宿主用法：
 
 ```csharp
-ctrl.UpdateTypeValue(GeneralType.Real);   // 單一欄位
+ctrl.SetType(GeneralType.Real);   // 單一欄位
 ctrl.Presenter.Pull();                    // 整組收值
 var setting = ctrl.Presenter.Setting;
 ```
@@ -653,4 +663,4 @@ Description 為空時只留第一行。
 - [ ] NumericUpDown 無界不用 `decimal.MinValue/MaxValue`；`Value` 在範圍內；Double 有 `DecimalPlaces` 與對應 `Increment`。
 - [ ] TabIndex 依列順序 Label、控制項交替遞增。
 - [ ] 命名全部用前綴 + PascalCase，沒有 `label1` 之類的預設名；私有欄位 `_camelCase`。
-- [ ] UI 讀寫一律經過 `Update…Value` / `Get…Value` 的 `InvokeRequired` 結構，Get 用區域變數捱回。
+- [ ] UI 讀寫一律經過 `Set…` / `Get…` 的 `InvokeRequired` 結構，Get 用區域變數捱回。

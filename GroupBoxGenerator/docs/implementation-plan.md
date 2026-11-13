@@ -148,7 +148,7 @@ Newtonsoft 設定集中一處：`Formatting.Indented`、`NullValueHandling.Inclu
 `Build(SectionModel model, string ns, string baseName, Font labelFont)` → `GenerationScript`。
 唯一同時使用 `NamingHelper` 與 `LayoutMetrics` 的地方。
 
-- 類別名：`{BaseName}SettingControl` / `{BaseName}Presenter` / `{BaseName}Setting`；GroupBox 名 `gbx{Section}`。
+- 類別名：`{BaseName}Control` / `{BaseName}Presenter` / `{BaseName}`；GroupBox 名 `gbx{Section}`。
 - 逐 Field 推導 `PropertyName` / `LabelName` / `LabelText`（`key.Name`，空則拆詞）/ `ControlName` / `EnumTypeName` / `Options[].Member`。
 - 無界的 `Min`/`Max`（`±Infinity`）寫 `null`；Double 依 `Content` 的字面值算 `DecimalPlaces`。
 - 排版：先量 `LabelWidth`（只量可見列）與 `ContentTop`，再逐列往下堆 `ControlBounds`（自然高度）與 `LabelBounds`（對齊中線），
@@ -177,7 +177,7 @@ Newtonsoft 設定集中一處：`Formatting.Indented`、`NullValueHandling.Inclu
 只讀 Script，輸出三個檔的字串。
 
 - `ControlFileName` / `DesignerFileName` / `PresenterFileName`。
-- `GenerateControl`：UserControl，逐 Field 一組 `Update{PropertyName}Value` / `Get{PropertyName}Value`（`InvokeRequired` + `Action` + 局部變數），
+- `GenerateControl`：UserControl，逐 Field 一組 `Set{PropertyName}` / `Get{PropertyName}`（`InvokeRequired` + `Action` + 局部變數），
   建構子建 Presenter 並公開 `Presenter` 屬性。
 - `GenerateDesigner`：座標直接輸出 `*Bounds`；GroupBox `Dock = Fill`、`Location = (0,0)`、`Padding = 0`；`UserControl.Size` = GroupBox 尺寸。
   輸入控制項區段開頭輸出 `Anchor`（VS 慣例的位置，整段在 `SuspendLayout` 內）。
@@ -356,7 +356,7 @@ timeout=3000
 | S2 | 關掉程式重開，直接 File ▸ Load Script 選 S1 的檔 | 載入成功、`txtScript` 有內容、Preview 畫得出來、tbAnalysisResult 可用；完全沒按過 Analysis |
 | S3 | 承 S2 直接按 Export | 正常產出三檔，內容與 S1 那份相同 |
 | S4 | 外部把 `LabelText` 從 `Type` 改成 `Connection Mode`，Load | Preview 的標籤變了；產出的 Designer 也是新文字 |
-| S5 | 外部把 `ControlName` 從 `cmbType` 改成 `cmbConnMode`，Load 後 Export | 產出的 Designer 與 Update/Get 方法都用新名字，可編譯 |
+| S5 | 外部把 `ControlName` 從 `cmbType` 改成 `cmbConnMode`，Load 後 Export | 產出的 Designer 與 Set/Get 方法都用新名字，可編譯 |
 | S6 | 外部把 `Layout.CtrlWidth` 與所有 `ControlBounds.Width` 改成 240，Load | Preview 變寬；產出的 Designer 也變寬 |
 | S7 | 外部把 `Options[0].Member` 從 `Mock` 改成 `MockMode`，Load 後 Export | enum 成員是 `MockMode`，Preview 下拉仍顯示 `mock` |
 | S8 | 外部把兩個 Field 的 `ControlName` 改成相同，Load | 擋下、Log ERROR 指出重名、保留原本的 Script |
@@ -372,9 +372,9 @@ timeout=3000
 把產出的三個檔加進空白 WinForms 測試專案，確認：
 
 - 可編譯，零警告
-- Visual Studio 設計工具能開啟 `GeneralSettingControl` 並正常顯示版面，且與 Preview 一致
+- Visual Studio 設計工具能開啟 `GeneralControl` 並正常顯示版面，且與 Preview 一致
 - `ctrl.Presenter.Pull()` 後 `ctrl.Presenter.Setting` 取得的值正確；`Push` → `Pull` 不遺失值（含隱藏與停用的欄位）
-- 從背景執行緒呼叫 `ctrl.UpdateTypeValue(...)` 不會擲 `InvalidOperationException`
+- 從背景執行緒呼叫 `ctrl.SetType(...)` 不會擲 `InvalidOperationException`
 - Visible = False 的欄位在 Designer 中 Label 與控制項皆為 `Visible = false`；Enable = False 的欄位控制項為 `Enabled = false`
 
 ### Copy 貼上

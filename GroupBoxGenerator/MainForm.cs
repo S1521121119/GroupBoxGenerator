@@ -1232,7 +1232,7 @@ namespace GroupBoxGenerator
                 "將依目前的 Script 輸出以下 3 個檔案：",
                 string.Empty,
                 "• " + CodeGenerator.ControlFileName(script),
-                "    UserControl " + script.ControlClassName + "（Update/Get 方法）",
+                "    UserControl " + script.ControlClassName + "（Set/Get 方法）",
                 "• " + CodeGenerator.DesignerFileName(script),
                 "    版面配置（InitializeComponent）",
                 "• " + CodeGenerator.PresenterFileName(script),
