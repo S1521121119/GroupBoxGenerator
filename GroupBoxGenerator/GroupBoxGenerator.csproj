@@ -106,6 +106,8 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
+    <None Include="docs\GroupBoxStyleGuide.md" />
+    <None Include="docs\IniComment.md" />
     <None Include="packages.config" />
     <Content Include="Resources\GroupBoxGenerator.ico" />
     <None Include="Properties\Settings.settings">

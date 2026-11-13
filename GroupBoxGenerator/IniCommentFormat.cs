@@ -185,34 +185,89 @@ namespace GroupBoxGenerator
 
         /// <summary>
         /// 依標頭把註解切成區塊。標頭行本身的值與其後的續行都併進同一塊，以換行分隔。
+        /// <para>
+        /// <c>Option</c> 區塊內的逐項說明（<c>候選值: 說明</c>）若候選值剛好與關鍵字同名，
+        /// 例如 <c>{Min|Max}</c> 底下的 <c>;   Max: 上限</c>，會長得跟標頭一模一樣。
+        /// 此時以「縮排比 <c>Option:</c> 那行深」區分：縮排較深就是續行，否則才是新區塊。
+        /// <see cref="Emit"/> 寫出的續行一律縮排較深，往返不受影響。
+        /// </para>
         /// </summary>
         private static IDictionary<string, string> SplitBlocks(IList<string> lines)
         {
             var blocks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var current = (string)null;
             var builder = new StringBuilder();
+            var optionIndent = 0;
+            var candidates = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var line in lines)
             {
-                var match = HeaderPattern.Match(line.Trim());
-                if (match.Success)
+                var text = line.Trim();
+                var match = HeaderPattern.Match(text);
+                if (match.Success && !IsOptionEntry(current, match, line, optionIndent, candidates))
                 {
                     Flush(blocks, current, builder);
                     current = match.Groups[1].Value;
                     var inline = match.Groups[2].Value.Trim();
                     if (inline.Length > 0) builder.Append(inline);
+
+                    if (IsOptionBlock(current))
+                    {
+                        optionIndent = IndentOf(line);
+                        candidates.Clear();
+                        CollectCandidates(inline, candidates);
+                    }
                     continue;
                 }
 
                 if (current == null) continue;
-                var text = line.Trim();
                 if (text.Length == 0) continue;
                 if (builder.Length > 0) builder.Append("\r\n");
                 builder.Append(text);
+
+                if (IsOptionBlock(current)) CollectCandidates(text, candidates);
             }
 
             Flush(blocks, current, builder);
             return blocks;
+        }
+
+        /// <summary>
+        /// 判斷一行長得像標頭的行，其實是不是 <c>Option</c> 區塊的逐項說明：
+        /// 目前在 <c>Option</c> 區塊、關鍵字正好是候選值之一，且縮排比 <c>Option:</c> 那行深。
+        /// </summary>
+        private static bool IsOptionEntry(string current, Match header, string line, int optionIndent, ICollection<string> candidates)
+        {
+            if (!IsOptionBlock(current)) return false;
+            if (!candidates.Contains(header.Groups[1].Value)) return false;
+            return IndentOf(line) > optionIndent;
+        }
+
+        /// <summary>目前區塊是否為 <c>Option</c>。</summary>
+        private static bool IsOptionBlock(string current)
+        {
+            return string.Equals(current, "Option", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>把一行裡 <c>{a|b|c}</c> 的候選值收進集合，供辨識逐項說明使用。</summary>
+        private static void CollectCandidates(string text, ICollection<string> candidates)
+        {
+            var match = OptionPattern.Match(text);
+            if (!match.Success) return;
+
+            foreach (var raw in match.Groups[1].Value.Split('|'))
+            {
+                var option = raw.Trim();
+                if (option.Length > 0 && !candidates.Contains(option)) candidates.Add(option);
+            }
+        }
+
+        /// <summary>行首空白字元數（已去掉 <c>;</c> 前綴）。</summary>
+        private static int IndentOf(string line)
+        {
+            var count = 0;
+            while (count < line.Length && char.IsWhiteSpace(line[count])) count++;
+            return count;
         }
 
         /// <summary>把累積中的區塊內容收進字典並清空緩衝。</summary>
