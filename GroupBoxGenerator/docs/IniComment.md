@@ -50,6 +50,7 @@ type=mock
 | 位置 | 描述某個 key 的註解要寫在**該 key 的上方**；描述 Section 的註解寫在 `[SectionName]` 上方 |
 | 縮排 | `;` 之後的空白與縮排**純粹是排版**，不影響解析。但續行請照範例縮排，比較好讀 |
 | 空白註解行 | `;` 後面沒有內容的行會被忽略，不會中斷區塊 |
+| 預設值標記 | 使用 `(*)`，標註於說明文字前面，如 `One : (*)One stop bit.` |
 
 Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可以。
 以下第 3 節之後談的全部是 **key 的註解**。
@@ -129,19 +130,19 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 | `Enum` | 幾個固定字串擇一，如 `mock` | 需要搭配 `Option` |
 
 - 寫了無法辨識的字（例如 `; Type: Integer`、`; Type: String`）不會報錯，但也不會生效。
-- **`Type: Bool` 不寫 `Option`**。兩個值各代表什麼行為寫在 `Description` 裡，預設值以 `(default)` 標註：
+- **`Type: Bool` 不寫 `Option`**。兩個值各代表什麼行為，在 `Type: Bool` 之後逐行寫 `false :`、`true :`（`false` 在前），預設值和 Enum 一樣以 `(*)` 標在說明文字前面：
 
   ```ini
   ; Name: Enable Trace
   ; Description:
   ;   Whether to output trace messages.
-  ;   true  : Output.
-  ;   false : (default)No output.
   ; Type: Bool
+  ;   false : (*)No output.
+  ;   true  : Output.
   enableTrace=false
   ```
 
-  ⚠️ 上例的 `true  : Output.` 不是以六個關鍵字開頭，所以仍是 `Description` 的續行，不會被當成新區塊。
+  ⚠️ 上例的 `false : ...`、`true  : ...` 不是以六個關鍵字開頭，所以是 `Type` 區塊的續行，不會被當成新區塊。`Type` 只取第一行，這兩行只給人看，不影響型別判斷。
 
 ### 4.4 `Option` — 可選值（只用於 `Type: Enum`）
 
@@ -154,7 +155,7 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 
 - **候選清單**寫在大括號裡，用 `|` 分隔：`{a|b|c}`。
 - **逐項說明**寫成 `候選值 : 說明`，一行一個。
-- 使用`(*)`標註預設選項
+- 使用 `(*)` 標註預設選項，標在說明文字前面。
 - **逐項說明的冒號要垂直對齊。** 同一段 `Option` 內，把每個候選值用空白補到最長的那一個，
   再空一格接冒號，讓所有 `:` 落在同一欄。
 
@@ -190,15 +191,21 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 - [ ] `Type: Enum` 有配 `Option:{...}`；其他型別沒有多寫 `Option`
 - [ ] `Min` / `Max` 只出現在 `Int` / `Double`，而且真的有限制才寫
 - [ ] `Description` 的續行沒有以六個關鍵字加冒號開頭
-- [ ] 如果有`Option` 要有唯一一項標註`(*)`的預設選項
-- [ ] `Type: Bool` 沒有寫 `Option`，兩個值的行為寫在 `Description`，預設值標 `(default)`
+- [ ] 如果有 `Option`，要有唯一一項標註 `(*)` 的預設選項
+- [ ] `Type: Bool` 沒有寫 `Option`；`Type` 之後依序寫 `false :`、`true :`，預設值以 `(*)` 標在說明文字前面
 - [ ] `Option` 的逐項說明已把冒號垂直對齊（補到最長的候選值，再空一格接 `:`）
 
 ---
 
 ## 6. 在 C# 中產生註解
 
-模組在 `LoadSetting` 中以 `IniFile.WriteSectionComment` / `WriteKeyComment` 寫入註解（API 見 [ModuleDesign_FrameworkApi.md](./ModuleDesign_FrameworkApi.md)）。
+程式在讀取設定的方法（`LoadSetting`）中，讀完值之後以 `IniFile` 寫入註解：
+
+```csharp
+iniFile.WriteSectionComment(section, comment);    // section 註解
+iniFile.WriteKeyComment(section, key, comment);   // key 註解
+```
+
 傳入的字串**不含** `;`，`IniFile` 會自動在每一行前面加上 `;`。
 
 ### 6.1 組字串的規則
@@ -212,10 +219,52 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 
 ### 6.2 各型別範例
 
-**Bool、Text、值有特殊意義的 Int**：完整寫法見 [ModuleDesign.md](./ModuleDesign.md) 3.3.2 的 `enableComment`、`defaultComment`、`lengthComment`。
+**Bool**
 
-- Bool 不寫 `Option`，預設值以 `(default)` 標在說明文字前面。
+```csharp
+var enableComment =
+    " Name: Enable Serial Number Input\r\n" +
+    " Description:\r\n" +
+    "   The source of the serial number.\r\n" +
+    " Type: Bool\r\n" +
+    "   false : (*)Use the Default key below.\r\n" +
+    "   true  : Prompt user input dialog.";
+```
+
+- Bool 不寫 `Option`；兩個值的說明行寫在 `Type: Bool` 之後，`false` 在前，預設值以 `(*)` 標在說明文字前面。
+
+**Text**
+
+```csharp
+var defaultComment =
+    " Name: Default Serial Number\r\n" +
+    " Description:\r\n" +
+    "   Serial number used when input is disabled.\r\n" +
+    " Type: Text";
+```
+
+**Int（值有特殊意義）**
+
+```csharp
+var lengthComment =
+    " Name: Serial Number Length\r\n" +
+    " Description:\r\n" +
+    "   The required length of the serial number.\r\n" +
+    "   -1 : The length is not limited.\r\n" +
+    "   >0 : The input must be exactly this length.\r\n" +
+    "   Any other value (0 or below -1) is invalid.\r\n" +
+    " Type: Int";
+```
+
 - 值有特殊意義、沒有單純上下限的 Int，把每個值的意義寫在 `Description`，不寫 `Min` / `Max`。
+
+組好之後依序寫入，section 與 key 名稱以 `nameof` 取得：
+
+```csharp
+iniFile.WriteKeyComment(nameof(Xxx_Setting), nameof(Xxx_Setting.Enable), enableComment);
+iniFile.WriteKeyComment(nameof(Xxx_Setting), nameof(Xxx_Setting.Default), defaultComment);
+iniFile.WriteKeyComment(nameof(Xxx_Setting), nameof(Xxx_Setting.Length), lengthComment);
+```
 
 **Int（有上下限）**
 
@@ -257,7 +306,12 @@ DefaultMode=Normal
 
 ### 6.3 Section 註解
 
-Section 註解沒有結構，寫一句說明這個 section 控制什麼即可（範例見 [ModuleDesign.md](./ModuleDesign.md) 3.3.2）。
+Section 註解沒有結構，寫一句說明這個 section 控制什麼即可：
+
+```csharp
+iniFile.WriteSectionComment(nameof(Xxx_Setting),
+    " Controls how the serial number is obtained at test start.");
+```
 
 ### 6.4 常見錯誤
 
@@ -265,8 +319,9 @@ Section 註解沒有結構，寫一句說明這個 section 控制什麼即可（
 |---|---|---|
 | `" Option: Normal, Fast"` | 沒有大括號，不會被解析成候選清單 | `" Option:{Normal|Fast}"` |
 | `Option` 寫在逐項說明之後 | 逐項說明變成上一個區塊的續行 | 先 `Option:{...}`，再逐項說明 |
-| Enum 預設值標 `(default)` | Enum 的預設標記是 `(*)` | `Normal : (*)...` |
-| Bool 寫了 `Option:{true|false}` | Bool 不寫 `Option` | 行為寫在 `Description`，預設標 `(default)` |
+| `(*)` 標在說明文字後面，如 `Normal : Run every step. (*)` | `(*)` 要緊接在說明文字前面 | `Normal : (*)Run every step.` |
+| Bool 寫了 `Option:{true|false}` | Bool 不寫 `Option` | 在 `Type: Bool` 之後寫 `false : (*)...` / `true : ...` |
+| Bool 的 `false :` / `true :` 寫在 `Description` 裡 | 與規範的區塊位置不一致 | 寫在 `Type: Bool` 之後，`false` 在前 |
 | `" Type: Integer"`、`" Type: String"` | 不是合法型別，等同沒寫 | `Int`、`Text` |
 | `"   Must be 1 or greater."` 而沒有 `Min` | 下限沒有結構化，工具讀不到 | 加 `" Min: 1"` |
 | 選項字串寫死 `"Normal"` | 列舉改名後註解不會跟著改 | `nameof(XxxMode.Normal)` |

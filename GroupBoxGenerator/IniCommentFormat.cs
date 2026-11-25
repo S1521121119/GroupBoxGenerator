@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -15,8 +16,9 @@ namespace GroupBoxGenerator
     /// ; Description:
     /// ;   工站編號
     /// ; Type: Int
-    /// ; Option:{FCT|RUNIN|AFT}
-    /// ;   FCT: 功能測試
+    /// ; Option: {FCT|RUNIN|AFT}
+    /// ;   FCT   : 功能測試
+    /// ;   RUNIN : 燒機測試
     /// ; Min: 1
     /// ; Max: 99
     /// ; Visible: False
@@ -42,6 +44,12 @@ namespace GroupBoxGenerator
 
         /// <summary>行首的 <c>;</c> 前綴，可能有多個。</summary>
         private static readonly Regex CommentPrefix = new Regex(@"^\s*;+", RegexOptions.Compiled);
+
+        /// <summary>Bool 逐值說明的值與輸出順序（<c>false</c> 在前）。</summary>
+        private static readonly string[] BoolValues = { "false", "true" };
+
+        /// <summary>預設值標記，標在逐值說明文字的最前面，如 <c>One : (*)One stop bit.</c>。</summary>
+        private const string DefaultMark = "(*)";
 
         /// <summary>
         /// 嘗試把註解當成結構化格式解析，認得出來就把內容填進 <paramref name="target"/>。
@@ -76,6 +84,7 @@ namespace GroupBoxGenerator
                 {
                     target.Kind = kind;
                     result.KindSpecified = true;
+                    if (kind == ValueKind.Bool) ApplyBoolDescriptions(typeText, target);
                 }
             }
 
@@ -123,22 +132,22 @@ namespace GroupBoxGenerator
 
             if (!string.IsNullOrEmpty(key.Description))
             {
-                lines.Add("; Description:");
+                lines.Add("; Description: ");
                 foreach (var line in SplitLines(key.Description)) lines.Add(";   " + line);
             }
 
             lines.Add("; Type: " + key.Kind);
 
+            // Bool 不寫 Option，兩個值的說明行直接接在 Type 之後，false 在前；和 Enum 一樣沒有說明也照寫。
+            if (key.Kind == ValueKind.Bool)
+            {
+                EmitValueLines(BoolValues, key.OptionDescriptions, lines);
+            }
+
             if (KindRules.UsesOptions(key.Kind) && key.Options != null && key.Options.Count > 0)
             {
-                lines.Add("; Option:{" + string.Join("|", key.Options) + "}");
-                foreach (var option in key.Options)
-                {
-                    string description;
-                    if (key.OptionDescriptions == null || !key.OptionDescriptions.TryGetValue(option, out description))
-                        description = string.Empty;
-                    lines.Add(";   " + option + ": " + description);
-                }
+                lines.Add("; Option: {" + string.Join("|", key.Options) + "}");
+                EmitValueLines(key.Options, key.OptionDescriptions, lines);
             }
 
             if (KindRules.UsesRange(key.Kind))
@@ -151,6 +160,67 @@ namespace GroupBoxGenerator
             if (!key.Enabled) lines.Add("; Enable: False");
 
             return lines;
+        }
+
+        /// <summary>
+        /// 在預設值的說明前面標上 <see cref="DefaultMark"/>，供 Analysis 使用：以 ini 當下的值作為預設值。
+        /// <para>
+        /// 只處理 Enum 與 Bool。已經有任何一項標了 <see cref="DefaultMark"/> 就不動，尊重註解原本的寫法；
+        /// 值不在候選裡（Enum）或讀不出布林（Bool）時也不標。
+        /// </para>
+        /// </summary>
+        /// <param name="key">要標註的 Key，<see cref="KeyModel.Kind"/> 必須已經決定。</param>
+        public static void MarkDefault(KeyModel key)
+        {
+            IList<string> values;
+            string current;
+
+            if (key.Kind == ValueKind.Enum)
+            {
+                values = key.Options ?? new List<string>();
+                current = values.FirstOrDefault(x => string.Equals(x, key.Content, StringComparison.Ordinal))
+                    ?? values.FirstOrDefault(x => string.Equals(x, key.Content, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (key.Kind == ValueKind.Bool)
+            {
+                values = BoolValues;
+                current = ScriptValidator.TryParseBool(key.Content, out bool flag) ? (flag ? "true" : "false") : null;
+            }
+            else
+            {
+                return;
+            }
+
+            if (current == null) return;
+            if (key.OptionDescriptions == null) key.OptionDescriptions = new Dictionary<string, string>();
+
+            string description;
+            foreach (var value in values)
+            {
+                if (key.OptionDescriptions.TryGetValue(value, out description)
+                    && description != null && description.StartsWith(DefaultMark, StringComparison.Ordinal))
+                    return;
+            }
+
+            if (!key.OptionDescriptions.TryGetValue(current, out description)) description = string.Empty;
+            key.OptionDescriptions[current] = DefaultMark + (description ?? string.Empty);
+        }
+
+        /// <summary>
+        /// 寫出逐值說明行（<c>值 : 說明</c>）。冒號垂直對齊：值補空白到最長那一個，再空一格接冒號。
+        /// </summary>
+        private static void EmitValueLines(IList<string> values, IDictionary<string, string> descriptions, IList<string> lines)
+        {
+            var width = 0;
+            foreach (var value in values) width = Math.Max(width, value.Length);
+
+            foreach (var value in values)
+            {
+                string description;
+                if (descriptions == null || !descriptions.TryGetValue(value, out description))
+                    description = string.Empty;
+                lines.Add((";   " + value.PadRight(width) + " : " + description).TrimEnd());
+            }
         }
 
         /// <summary>
@@ -298,15 +368,40 @@ namespace GroupBoxGenerator
                     continue;
                 }
 
-                var separator = line.IndexOf(':');
-                if (separator < 0) continue;
-
-                var name = line.Substring(0, separator).Trim();
-                if (name.Length > 0) descriptions[name] = line.Substring(separator + 1).Trim();
+                ParseValueLine(line, descriptions);
             }
 
             target.Options = options;
             target.OptionDescriptions = descriptions;
+        }
+
+        /// <summary>
+        /// 解析 <c>Type: Bool</c> 區塊的續行：<c>false : 說明</c>／<c>true : 說明</c>，存進
+        /// <see cref="KeyModel.OptionDescriptions"/>，鍵一律為小寫 <c>false</c>／<c>true</c>。第一行是型別本身，跳過。
+        /// </summary>
+        private static void ApplyBoolDescriptions(string block, KeyModel target)
+        {
+            var parsed = new Dictionary<string, string>();
+            var lines = SplitLines(block);
+            for (var i = 1; i < lines.Count; i++) ParseValueLine(lines[i], parsed);
+
+            var descriptions = new Dictionary<string, string>();
+            foreach (var pair in parsed)
+            {
+                var value = pair.Key.ToLowerInvariant();
+                if (Array.IndexOf(BoolValues, value) >= 0) descriptions[value] = pair.Value;
+            }
+            target.OptionDescriptions = descriptions;
+        }
+
+        /// <summary>把一行 <c>值 : 說明</c> 拆開存進字典；沒有冒號的行略過。</summary>
+        private static void ParseValueLine(string line, IDictionary<string, string> descriptions)
+        {
+            var separator = line.IndexOf(':');
+            if (separator < 0) return;
+
+            var name = line.Substring(0, separator).Trim();
+            if (name.Length > 0) descriptions[name] = line.Substring(separator + 1).Trim();
         }
 
         /// <summary>取多行文字的第一行，供單值區塊使用。</summary>

@@ -126,6 +126,9 @@ namespace GroupBoxGenerator
             if (!parsed.MinSpecified) model.Min = KindRules.DefaultMin(model.Kind);
             if (!parsed.MaxSpecified) model.Max = KindRules.DefaultMax(model.Kind);
 
+            // ini 當下的值就是預設值，標在對應選項的說明前面。
+            IniCommentFormat.MarkDefault(model);
+
             if (string.IsNullOrEmpty(model.Name)) model.Name = NamingHelper.ToDisplayText(model.KeyName);
 
             return model;

@@ -50,7 +50,8 @@ namespace GroupBoxGenerator
         public IList<string> Options { get; set; }
 
         /// <summary>
-        /// 各候選值的說明文字，對應註解結構 <c>; Option:</c> 底下的子項。
+        /// 各候選值的說明文字，對應註解結構 <c>; Option:</c> 底下的子項；
+        /// Bool 則對應 <c>; Type: Bool</c> 底下的 <c>false</c>／<c>true</c> 說明行（鍵為小寫）。
         /// <para>
         /// 只服務 ToPlain 的原樣寫回：<b>不進 Script、不影響產碼</b>。
         /// </para>
