@@ -259,7 +259,8 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 產出單一輸入控制項的 Designer 片段。
         /// <para>
-        /// <c>Enabled</c>／<c>Visible</c> 只在 <c>false</c> 時輸出，與 Visual Studio 只序列化非預設值的行為一致。
+        /// <c>ReadOnly</c> 的欄位輸出 <c>Enabled = false</c>，<c>Visible</c> 只在 <c>false</c> 時輸出，
+        /// 與 Visual Studio 只序列化非預設值的行為一致。
         /// 控制項本身一律產生：Set/Get 方法要靠它存取值。
         /// </para>
         /// </summary>
@@ -291,7 +292,7 @@ namespace GroupBoxGenerator
                 builder.AppendLine("            this." + name + ".CheckState = System.Windows.Forms.CheckState." + (ParseBool(field.Content) ? "Checked" : "Unchecked") + ";");
             }
 
-            if (!field.Enabled) builder.AppendLine("            this." + name + ".Enabled = false;");
+            if (field.ReadOnly) builder.AppendLine("            this." + name + ".Enabled = false;");
 
             builder.AppendLine("            this." + name + ".Location = new System.Drawing.Point(" + field.ControlBounds.X + ", " + field.ControlBounds.Y + ");");
 
@@ -562,8 +563,7 @@ namespace GroupBoxGenerator
             var max = BoundOf(field.Max, field, true);
             if (min > max) return min;
 
-            decimal content;
-            if (!decimal.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out content))
+            if (!decimal.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal content))
                 content = 0;
             if (content < min) content = min;
             if (content > max) content = max;
@@ -592,8 +592,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private static bool ParseBool(string content)
         {
-            bool value;
-            ScriptValidator.TryParseBool(content, out value);
+            ScriptValidator.TryParseBool(content, out bool value);
             return value;
         }
 

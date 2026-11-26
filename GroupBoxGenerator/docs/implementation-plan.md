@@ -51,7 +51,7 @@ Config 分頁（Namespace／BaseName）───────┘        ▲      
 
 - `ValueKind`：`Text` / `Int` / `Double` / `Bool` / `Enum`
 - `KeyModel`：`KeyName`、`Name`、`Kind`、`RawValue`、`Content`、`Options`、`OptionDescriptions`、`Min`／`Max`（`double`，無界為 `±Infinity`）、
-  `Description`、`Visible`、`Enabled`（後兩者建構子預設 `true`）
+  `Description`、`Visible`（建構子預設 `true`）、`ReadOnly`（建構子預設 `false`）
 - `SectionModel`：`Name`、`Comment`、`Keys`
 
 ### `IniAnalyzer.cs`
@@ -72,9 +72,9 @@ ini 註解結構的雙向轉換，格式見規格第 1 節。
 - `Parse(IEnumerable<string> rawComments, KeyModel target)` → `IniCommentParseResult`（`Structured`、`KindSpecified`、`MinSpecified`、`MaxSpecified`），
   呼叫端靠這些旗標決定哪些欄位還要推斷。
 - 結構化的判定：去掉 `;` 後第一行非空行是 `Name:`。標頭為八個關鍵字之一加冒號（忽略大小寫），其餘行是上一個標頭的續行。
-- `Visible:`／`Enable:` 用 `ScriptValidator.TryParseBool` 讀第一行，讀不出來＝沒寫。
+- `Visible:`／`ReadOnly:` 用 `ScriptValidator.TryParseBool` 讀第一行，讀不出來＝沒寫。
 - `Emit(KeyModel key)` → 註解行。輸出條件：`Name`／`Type` 一律寫；`Description` 非空才寫（多行逐行輸出）；`Option` 只在 Enum；
-  `Min`/`Max` 只在 `UsesRange` 且不是無界慣例值；`Visible`／`Enable` 只在 `false` 時寫。
+  `Min`/`Max` 只在 `UsesRange` 且不是無界慣例值；`Visible` 只在 `false` 時寫，`ReadOnly` 只在 `true` 時寫。
 
 ### `IniWriter.cs`
 
@@ -126,8 +126,8 @@ Script 的 POCO，對應規格 4.2 的 JSON。純資料，無 UI 相依。
 - `ScriptLayout`：`Pad`、`LabelGap`、`CtrlWidth`、`LabelHeight`、`RowMargin`、`TopMargin`、`ContentTop`、`LabelWidth`、
   `GroupBoxName`、`GroupBoxText`、`GroupBoxWidth`、`GroupBoxHeight`
 - `ScriptField`：`KeyName`、`Kind`、`PropertyName`、`LabelName`、`LabelText`、`ControlName`、`Description`、`Content`、
-  `Min`／`Max`（`double?`）、`DecimalPlaces`、`EnumTypeName`、`Options`、`LabelBounds`、`ControlBounds`、`Visible`、`Enabled`
-  （`Visible`／`Enabled` 由建構子預設 `true`，手改 Script 漏寫時 Newtonsoft 不會填成 `false`）
+  `Min`／`Max`（`double?`）、`DecimalPlaces`、`EnumTypeName`、`Options`、`LabelBounds`、`ControlBounds`、`Visible`、`ReadOnly`
+  （建構子預設 `Visible = true`、`ReadOnly = false`，手改 Script 漏寫時以此為準）
 - `ScriptEnumOption`：`Value`（ini 原字）、`Member`（enum 成員名）
 - `ScriptBounds`：`X`、`Y`、`Width`、`Height`
 - `ScriptKind`：五個型別字串常數與 `Is(kind, expected)`（忽略大小寫比對）
@@ -170,7 +170,7 @@ Newtonsoft 設定集中一處：`Formatting.Indented`、`NullValueHandling.Inclu
 - CheckBox：`Text = ""`、`AutoSize = false`（否則會忽略腳本給的高度）。
 - NumericUpDown：`Min`/`Max` 為 `null` 時用 `±ScriptDefaults.UnboundedNumeric`；Double 套 `DecimalPlaces` 與對應的 `Increment`。
 - 輸入控制項 `Anchor = Top | Left | Right`，**在 `Location`/`Size` 之後設**。
-- `Visible = false` 的列照樣建、照樣加進 GroupBox，只設 `Visible = false`（Copy 以這棵樹當範本）；`Enabled` 只設在輸入控制項上。
+- `Visible = false` 的列照樣建、照樣加進 GroupBox，只設 `Visible = false`（Copy 以這棵樹當範本）；`ReadOnly` 只讓輸入控制項設 `Enabled = false`。
 
 ### `CodeGenerator.cs`
 
@@ -182,10 +182,10 @@ Newtonsoft 設定集中一處：`Formatting.Indented`、`NullValueHandling.Inclu
 - `GenerateDesigner`：座標直接輸出 `*Bounds`；GroupBox `Dock = Fill`、`Location = (0,0)`、`Padding = 0`；`UserControl.Size` = GroupBox 尺寸。
   輸入控制項區段開頭輸出 `Anchor`（VS 慣例的位置，整段在 `SuspendLayout` 內）。
   `Label.AutoSize = false` 不輸出（那是預設值，設計工具存檔時會洗掉）。
-  `Visible`／`Enabled` 只在 `false` 時輸出：`Label.Visible = false`、控制項 `Enabled = false`（`Location` 之前）、控制項 `Visible = false`（區段最後）。
+  `Visible = false` 時輸出 `Label.Visible = false` 與控制項 `Visible = false`（區段最後）；`ReadOnly = true` 時輸出控制項 `Enabled = false`（`Location` 之前）。
 - `GeneratePresenter`：enum（成員取 `Options[].Member`）+ POCO + Presenter（`Pull`／`Push`）同檔。
   Double 的 NumericUpDown 要顯式轉換：`nudX.Value = (decimal)value`、`(double)nudX.Value`。
-- `GenerateControl` / `GeneratePresenter` 不看 `Visible`／`Enabled`：隱藏或停用的欄位資料結構照常產生。
+- `GenerateControl` / `GeneratePresenter` 不看 `Visible`／`ReadOnly`：隱藏或唯讀的欄位資料結構照常產生。
 
 ### `ClipboardExporter.cs`
 
@@ -245,7 +245,7 @@ Vista 風格的選資料夾對話框：`IFileOpenDialog` + `FOS_PICKFOLDERS | FO
 
 | 成員 | 用途 |
 |---|---|
-| `PropertyRow` | 十列的順序：KeyName／Name／Type／Options／Min／Max／Content／Description／Visible／Enable |
+| `PropertyRow` | 十列的順序：KeyName／Name／Type／Options／Min／Max／Content／Description／Visible／ReadOnly |
 | `InitializePropertyEditors` | 建構子呼叫：填 `cboPropType`、建 `_rowControls`、清空 |
 | `ClearPropertyEditors` | 清空所有欄位與標記，停用面板 |
 | `LstKeyList_SelectedIndexChanged` | 填表（暫停事件）→ `ApplyContentEditor` → `ApplyRowVisibility` → 清標記 → `RevalidateRows`，啟用面板 |
@@ -253,7 +253,7 @@ Vista 風格的選資料夾對話框：`IFileOpenDialog` + `FOS_PICKFOLDERS | FO
 | `RowApplies` / `ApplyRowVisibility` / `SetRowVisible` | 依 `KindRules` 隱藏 Options／Min／Max；隱藏時清標記 |
 | `PropertyText_TextChanged` | 所有 TextBox 共用：寫回 model → `RevalidateRows` → `UpdateCommandState`；Options 改走 `RefreshRows(key, false)` |
 | `CboPropType_SelectedIndexChanged` | 換型別、Min/Max 重設為無界慣例值、`RefreshRows(key, true)` |
-| `CboPropContent_SelectedIndexChanged` / `PropertyCheck_CheckedChanged` | 寫回 Content／Visible／Enabled |
+| `CboPropContent_SelectedIndexChanged` / `PropertyCheck_CheckedChanged` | 寫回 Content／Visible／ReadOnly |
 | `RefreshRows` | 暫停事件下：同步 Min/Max 文字（換型別時）→ 換 Content 控制項（換成 Bool 時同步 Content）→ 列可見性 → 重驗 |
 | `ValidateField` / `ValidateContent` / `CheckRange` | 單欄驗證，回傳錯誤訊息或 `null` |
 | `RevalidateRows` | 重驗 Options／Min／Max／Content，不適用的列一律清標記 |
@@ -323,7 +323,7 @@ timeout=3000
 | 5 | 點 `type` | Type = Enum、Options = `mock,real,sim`、Content 是下拉且選 `mock`、Description = `連線型態 預設 mock`；Min/Max 兩列不在畫面上 |
 | 6 | 點 `hostCallLogLevel` | Type = Int（`0` 不算 Bool）、Min/Max 可編輯、Options 不在畫面上、Content 是 TextBox |
 | 7 | 點 `enableTrace` | Type = Bool、Content 是 CheckBox 且未勾 |
-| 8 | 從 `lstKeyList` 按 Tab 一路往下 | 依序進入 Name → Type → Options/Min/Max（只有可見的）→ Content → Description → Visible → Enable，跳過 KeyName；超出可視區時面板自動捲動 |
+| 8 | 從 `lstKeyList` 按 Tab 一路往下 | 依序進入 Name → Type → Options/Min/Max（只有可見的）→ Content → Description → Visible → ReadOnly，跳過 KeyName；超出可視區時面板自動捲動 |
 | 9 | `hostCallLogLevel` 的 Content 打 `abc` | 立即轉 `LightPink`，hover 顯示錯誤訊息；離開欄位時 Log 一筆；Update 可用，按下被擋並逐一 Log 錯誤，`txtTextContent` 不變 |
 | 10 | 承 9 改回 `0` | 紅底消失；Update 回到停用 |
 | 11 | Min 打 `10`、Max 打 `5` | Min／Max 都轉紅（Min > Max）；Content `0` 也轉紅（不在範圍內） |
@@ -335,7 +335,7 @@ timeout=3000
 | 17 | 改 Section 註解 | Update 可用；改回原文又停用；Update 後註解寫在 `[General]` 之前，Config ▸ Script 的 `SectionComment` 跟著變 |
 | 18 | 改 BaseName → Update | Script 的類別名換成新 BaseName、`txtTextContent` 換成反寫結果、Analysis 與 Update 都停用 |
 | 19 | 勾掉某個 Key 的 Visible → Update | Preview 少一列、不留空位；勾回去 Update 又出現 |
-| 20 | 勾掉某個 Key 的 Enable → Update | Preview 該列輸入控制項變灰 |
+| 20 | 勾選某個 Key 的 ReadOnly → Update | Preview 該列輸入控制項變灰 |
 | 21 | 屬性表有未 Update 的修改，改一下 `txtTextContent` 再按 Analysis | 跳「要放棄這些修改嗎」；按「否」→ Log `Analysis cancelled (pending changes kept)`，屬性表不變 |
 | 22 | 承 21 按「是」 | 重新 Analysis，屬性表回到 ini 的內容 |
 | 23 | 只按過 Analysis、沒改任何欄位，改 `txtTextContent` 再按 Analysis | 不跳確認，直接重新 Analysis |
@@ -365,7 +365,7 @@ timeout=3000
 | S11 | 外部把 JSON 弄壞（少一個 `}`），Load | 擋下、Log ERROR 帶解析訊息、不當掉 |
 | S12 | Load 一份與 Config 分頁不同的 Script 後按 Export | 照 Script 產碼，不出現任何不一致警告 |
 | S13 | 啟動後尚無 Script 時打開 File 選單 | `Save Script` 置灰 |
-| S14 | 外部刪掉某個 Field 的 `"Enabled": true`，Load | 視為 `true` |
+| S14 | 外部刪掉某個 Field 的 `"ReadOnly": false`，Load | 視為 `false` |
 
 ### 產出物回檢
 
@@ -373,14 +373,14 @@ timeout=3000
 
 - 可編譯，零警告
 - Visual Studio 設計工具能開啟 `GeneralControl` 並正常顯示版面，且與 Preview 一致
-- `ctrl.Presenter.Pull()` 後 `ctrl.Presenter.Setting` 取得的值正確；`Push` → `Pull` 不遺失值（含隱藏與停用的欄位）
+- `ctrl.Presenter.Pull()` 後 `ctrl.Presenter.Setting` 取得的值正確；`Push` → `Pull` 不遺失值（含隱藏與唯讀的欄位）
 - 從背景執行緒呼叫 `ctrl.SetType(...)` 不會擲 `InvalidOperationException`
-- Visible = False 的欄位在 Designer 中 Label 與控制項皆為 `Visible = false`；Enable = False 的欄位控制項為 `Enabled = false`
+- Visible = False 的欄位在 Designer 中 Label 與控制項皆為 `Visible = false`；ReadOnly = True 的欄位控制項為 `Enabled = false`
 
 ### Copy 貼上
 
 在 Visual Studio 的 WinForms 設計工具中貼上 Copy 的內容，確認 GroupBox、Label、輸入控制項的名稱、座標、尺寸、文字、候選項目、
-NumericUpDown 的小數位與範圍都正確；隱藏列在屬性窗為 `Visible = False`、停用列為 `Enabled = False`。
+NumericUpDown 的小數位與範圍都正確；隱藏列在屬性窗為 `Visible = False`、唯讀列為 `Enabled = False`。
 貼上後 ComboBox 為未選取狀態（`SelectedIndex` 不會被序列化），屬已知限制。
 
 這一項取決於 Visual Studio 端的反序列化實作，只能人工確認。序列化 → 反序列化的來回一致可用 `ClipboardExporter.Describe` 自動驗。

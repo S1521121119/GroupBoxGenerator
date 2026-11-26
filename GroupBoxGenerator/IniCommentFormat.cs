@@ -22,10 +22,11 @@ namespace GroupBoxGenerator
     /// ; Min: 1
     /// ; Max: 99
     /// ; Visible: False
-    /// ; Enable: False
+    /// ; ReadOnly: True
     /// </code>
     /// <para>
-    /// <c>Visible</c>／<c>Enable</c> 預設為 <c>True</c>，只有 <c>False</c> 時才寫。
+    /// <c>Visible</c> 預設為 <c>True</c>，只有 <c>False</c> 時才寫；
+    /// <c>ReadOnly</c> 預設為 <c>False</c>，只有 <c>True</c> 時才寫。
     /// </para>
     /// <para>
     /// 認得出這個格式就照它走（含 <c>Type</c> 與 <c>Min</c>/<c>Max</c>），認不出來才退回值推斷。
@@ -36,7 +37,7 @@ namespace GroupBoxGenerator
     {
         /// <summary>區塊標頭。續行是「不符合這個樣式」的其餘行。</summary>
         private static readonly Regex HeaderPattern = new Regex(
-            @"^(Name|Description|Type|Option|Min|Max|Visible|Enable)\s*:(.*)$",
+            @"^(Name|Description|Type|Option|Min|Max|Visible|ReadOnly)\s*:(.*)$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>從 <c>Option:</c> 的值裡抓 <c>{a|b|c}</c>。</summary>
@@ -70,17 +71,13 @@ namespace GroupBoxGenerator
             result.Structured = true;
             var blocks = SplitBlocks(lines);
 
-            string name;
-            if (blocks.TryGetValue("Name", out name)) target.Name = FirstLine(name);
+            if (blocks.TryGetValue("Name", out string name)) target.Name = FirstLine(name);
 
-            string description;
-            if (blocks.TryGetValue("Description", out description)) target.Description = description.Trim();
+            if (blocks.TryGetValue("Description", out string description)) target.Description = description.Trim();
 
-            string typeText;
-            if (blocks.TryGetValue("Type", out typeText))
+            if (blocks.TryGetValue("Type", out string typeText))
             {
-                ValueKind kind;
-                if (Enum.TryParse(FirstLine(typeText), true, out kind))
+                if (Enum.TryParse(FirstLine(typeText), true, out ValueKind kind))
                 {
                     target.Kind = kind;
                     result.KindSpecified = true;
@@ -88,33 +85,26 @@ namespace GroupBoxGenerator
                 }
             }
 
-            string optionText;
-            if (blocks.TryGetValue("Option", out optionText)) ApplyOptions(optionText, target);
+            if (blocks.TryGetValue("Option", out string optionText)) ApplyOptions(optionText, target);
 
-            string minText;
-            double bound;
-            if (blocks.TryGetValue("Min", out minText) && KindRules.TryParseBound(FirstLine(minText), out bound))
+            if (blocks.TryGetValue("Min", out string minText) && KindRules.TryParseBound(FirstLine(minText), out double bound))
             {
                 target.Min = bound;
                 result.MinSpecified = true;
             }
 
-            string maxText;
-            if (blocks.TryGetValue("Max", out maxText) && KindRules.TryParseBound(FirstLine(maxText), out bound))
+            if (blocks.TryGetValue("Max", out string maxText) && KindRules.TryParseBound(FirstLine(maxText), out bound))
             {
                 target.Max = bound;
                 result.MaxSpecified = true;
             }
 
-            // 讀不出來的值等同沒寫，維持 KeyModel 的預設 True。
-            string visibleText;
-            bool flag;
-            if (blocks.TryGetValue("Visible", out visibleText) && ScriptValidator.TryParseBool(FirstLine(visibleText), out flag))
+            // 讀不出來的值等同沒寫，維持 KeyModel 的預設值（Visible = True、ReadOnly = False）。
+            if (blocks.TryGetValue("Visible", out string visibleText) && ScriptValidator.TryParseBool(FirstLine(visibleText), out bool flag))
                 target.Visible = flag;
 
-            string enableText;
-            if (blocks.TryGetValue("Enable", out enableText) && ScriptValidator.TryParseBool(FirstLine(enableText), out flag))
-                target.Enabled = flag;
+            if (blocks.TryGetValue("ReadOnly", out string readOnlyText) && ScriptValidator.TryParseBool(FirstLine(readOnlyText), out flag))
+                target.ReadOnly = flag;
 
             return result;
         }
@@ -157,7 +147,7 @@ namespace GroupBoxGenerator
             }
 
             if (!key.Visible) lines.Add("; Visible: False");
-            if (!key.Enabled) lines.Add("; Enable: False");
+            if (key.ReadOnly) lines.Add("; ReadOnly: True");
 
             return lines;
         }
@@ -216,8 +206,7 @@ namespace GroupBoxGenerator
 
             foreach (var value in values)
             {
-                string description;
-                if (descriptions == null || !descriptions.TryGetValue(value, out description))
+                if (descriptions == null || !descriptions.TryGetValue(value, out string description))
                     description = string.Empty;
                 lines.Add((";   " + value.PadRight(width) + " : " + description).TrimEnd());
             }

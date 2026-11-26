@@ -222,18 +222,18 @@ namespace GroupBoxGenerator
         public bool Visible { get; set; }
 
         /// <summary>
-        /// 輸入控制項可否修改。為 <c>false</c> 時設 <c>Enabled = false</c>；Label 不動，tooltip 才看得到。
+        /// 是否唯讀（看得到但改不了）。為 <c>true</c> 時輸入控制項設 <c>Enabled = false</c>；Label 不動，tooltip 才看得到。
         /// 與 <see cref="Visible"/> 一樣只管畫面。
         /// </summary>
-        public bool Enabled { get; set; }
+        public bool ReadOnly { get; set; }
 
         /// <summary>
-        /// 建立一個可見且可修改的欄位。手改的腳本漏寫 <c>Visible</c>／<c>Enabled</c> 時以此為準。
+        /// 建立一個可見且可修改的欄位。手改的腳本漏寫 <c>Visible</c>／<c>ReadOnly</c> 時以此為準。
         /// </summary>
         public ScriptField()
         {
             Visible = true;
-            Enabled = true;
+            ReadOnly = false;
         }
     }
 

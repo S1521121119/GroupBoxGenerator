@@ -100,8 +100,8 @@
             this.txtPropDescription = new System.Windows.Forms.TextBox();
             this.lblPropVisible = new System.Windows.Forms.Label();
             this.chkPropVisible = new System.Windows.Forms.CheckBox();
-            this.lblPropEnable = new System.Windows.Forms.Label();
-            this.chkPropEnable = new System.Windows.Forms.CheckBox();
+            this.lblPropReadOnly = new System.Windows.Forms.Label();
+            this.chkPropReadOnly = new System.Windows.Forms.CheckBox();
             this.tpScript = new System.Windows.Forms.TabPage();
             this.txtScript = new System.Windows.Forms.TextBox();
             this.tpPreview = new System.Windows.Forms.TabPage();
@@ -679,8 +679,8 @@
             this.tlpValueProperty.Controls.Add(this.txtPropDescription, 1, 7);
             this.tlpValueProperty.Controls.Add(this.lblPropVisible, 0, 8);
             this.tlpValueProperty.Controls.Add(this.chkPropVisible, 1, 8);
-            this.tlpValueProperty.Controls.Add(this.lblPropEnable, 0, 9);
-            this.tlpValueProperty.Controls.Add(this.chkPropEnable, 1, 9);
+            this.tlpValueProperty.Controls.Add(this.lblPropReadOnly, 0, 9);
+            this.tlpValueProperty.Controls.Add(this.chkPropReadOnly, 1, 9);
             this.tlpValueProperty.Dock = System.Windows.Forms.DockStyle.Top;
             this.tlpValueProperty.Location = new System.Drawing.Point(0, 0);
             this.tlpValueProperty.Name = "tlpValueProperty";
@@ -917,26 +917,26 @@
             this.chkPropVisible.UseVisualStyleBackColor = true;
             this.chkPropVisible.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
             // 
-            // lblPropEnable
+            // lblPropReadOnly
             // 
-            this.lblPropEnable.Anchor = System.Windows.Forms.AnchorStyles.Left;
-            this.lblPropEnable.AutoSize = true;
-            this.lblPropEnable.Location = new System.Drawing.Point(3, 290);
-            this.lblPropEnable.Name = "lblPropEnable";
-            this.lblPropEnable.Size = new System.Drawing.Size(37, 12);
-            this.lblPropEnable.TabIndex = 18;
-            this.lblPropEnable.Text = "Enable";
+            this.lblPropReadOnly.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.lblPropReadOnly.AutoSize = true;
+            this.lblPropReadOnly.Location = new System.Drawing.Point(3, 290);
+            this.lblPropReadOnly.Name = "lblPropReadOnly";
+            this.lblPropReadOnly.Size = new System.Drawing.Size(52, 12);
+            this.lblPropReadOnly.TabIndex = 18;
+            this.lblPropReadOnly.Text = "ReadOnly";
             // 
-            // chkPropEnable
+            // chkPropReadOnly
             // 
-            this.chkPropEnable.Anchor = System.Windows.Forms.AnchorStyles.Left;
-            this.chkPropEnable.AutoSize = true;
-            this.chkPropEnable.Location = new System.Drawing.Point(67, 289);
-            this.chkPropEnable.Name = "chkPropEnable";
-            this.chkPropEnable.Size = new System.Drawing.Size(15, 14);
-            this.chkPropEnable.TabIndex = 19;
-            this.chkPropEnable.UseVisualStyleBackColor = true;
-            this.chkPropEnable.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
+            this.chkPropReadOnly.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this.chkPropReadOnly.AutoSize = true;
+            this.chkPropReadOnly.Location = new System.Drawing.Point(67, 289);
+            this.chkPropReadOnly.Name = "chkPropReadOnly";
+            this.chkPropReadOnly.Size = new System.Drawing.Size(15, 14);
+            this.chkPropReadOnly.TabIndex = 19;
+            this.chkPropReadOnly.UseVisualStyleBackColor = true;
+            this.chkPropReadOnly.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
             // 
             // tpScript
             // 
@@ -1193,8 +1193,8 @@
         private System.Windows.Forms.TextBox txtPropDescription;
         private System.Windows.Forms.Label lblPropVisible;
         private System.Windows.Forms.CheckBox chkPropVisible;
-        private System.Windows.Forms.Label lblPropEnable;
-        private System.Windows.Forms.CheckBox chkPropEnable;
+        private System.Windows.Forms.Label lblPropReadOnly;
+        private System.Windows.Forms.CheckBox chkPropReadOnly;
         private System.Windows.Forms.TabPage tpScript;
         private System.Windows.Forms.TextBox txtScript;
         private System.Windows.Forms.TabPage tpPreview;

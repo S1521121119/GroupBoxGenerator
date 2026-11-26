@@ -3,7 +3,7 @@
 這份文件說明**這套 ini 檔的註解該怎麼寫**。
 
 一般的 ini 註解只是給人看的文字；這裡的註解多了一層**結構**，用來描述每個 key 的顯示名稱、
-說明、型別、可選值與數值範圍，讓工具能解析出來。
+說明、型別、可選值、數值範圍，以及是否顯示、是否唯讀，讓工具能解析出來。
 
 ---
 
@@ -26,18 +26,25 @@ Voltage_PA_min=3.14
 ; Description:
 ;   Connection type.
 ; Type: Enum
-; Option:{mock|real|sim}
+; Option: {mock|real|sim}
 ;   mock : (*)Mock data.
 ;   real : Real device.
 ;   sim  : Simulator.
 type=mock
+
+; Name: Station Id
+; Description:
+;   Provided by the production line.
+; Type: Text
+; ReadOnly: True
+stationId=FCT01
 ```
 
 重點只有三句話：
 
 1. 註解一律以 `;` 開頭，寫在它所描述的 key 的**正上方**。
 2. 第一行非空白的註解必須是 `Name:`，整段註解才會被當成結構化格式。
-3. 之後依序寫 `Description` / `Type` / `Option` / `Min` / `Max`，用不到的區塊直接省略。
+3. 之後依序寫 `Description` / `Type` / `Option` / `Min` / `Max` / `Visible` / `ReadOnly`，用不到的區塊直接省略。
 
 ---
 
@@ -48,7 +55,7 @@ type=mock
 | 註解符號 | 只認 `;`。`#` 不是註解符號 |
 | 語言 | 註解與設定值一律使用**英文**。`IniFile` 讀檔時沒有指定編碼，設定檔若被存成沒有 BOM 的格式，中文會在程式下次寫入時變成 `?` |
 | 位置 | 描述某個 key 的註解要寫在**該 key 的上方**；描述 Section 的註解寫在 `[SectionName]` 上方 |
-| 縮排 | `;` 之後的空白與縮排**純粹是排版**，不影響解析。但續行請照範例縮排，比較好讀 |
+| 縮排 | `;` 之後的縮排**影響解析**：區塊起始行縮排一格（`; Name: ...`），續行縮排三格（`;   ...`），續行一定要比區塊起始行縮得深。`Option` 的候選值剛好與關鍵字同名時（如 `{Min|Max}`），就是靠較深的縮排把 `;   Max : ...` 認成逐項說明，而不是新的 `Max` 區塊 |
 | 空白註解行 | `;` 後面沒有內容的行會被忽略，不會中斷區塊 |
 | 預設值標記 | 使用 `(*)`，標註於說明文字前面，如 `One : (*)One stop bit.` |
 
@@ -57,9 +64,9 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 
 ---
 
-## 3. 六個區塊
+## 3. 八個區塊
 
-一段 key 註解由最多六個區塊組成，**順序固定**如下：
+一段 key 註解由最多八個區塊組成，**順序固定**如下：
 
 | 區塊 | 意義 | 何時要寫 |
 |---|---|---|
@@ -68,11 +75,14 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 | `Type` | 值的資料型別 | **必寫** |
 | `Option` | 可選值清單與逐項說明 | 只有 `Type: Enum` 需要 |
 | `Min` / `Max` | 數值上下限 | 只有 `Type: Int` 或 `Double` 需要，且真的有限制才寫 |
+| `Visible` | 是否呈現給使用者，預設 `True` | 只有不顯示時才寫 `; Visible: False` |
+| `ReadOnly` | 是否唯讀：使用者看得到但改不了，預設 `False` | 只有唯讀時才寫 `; ReadOnly: True` |
 
 ### 區塊怎麼分辨
 
-- **區塊起始行**＝上表六個關鍵字之一，緊接一個冒號。例：`; Type: Int`。
-- **其餘每一行**都算是**上一個區塊的續行**，會被接在該區塊內容後面。
+- **區塊起始行**＝上表八個關鍵字之一，緊接一個冒號，冒號後空一格再接值。例：`; Type: Int`、`; Option: {a|b}`。
+- **其餘每一行**都算是**上一個區塊的續行**，會被接在該區塊內容後面。續行要比區塊起始行縮得深。
+- 縮排與區塊起始行同層、又長得像 `Xxx:` 的行（例如 `; Note: ...`），會被工具回報為疑似規範外的區塊。
 
 ```ini
 ; Description:
@@ -92,7 +102,8 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 ```
 
 - **一段結構化註解一定從 `Name:` 開始。** 如果第一行非空白的註解不是 `Name:`，
-  整段註解會被當成沒有結構的普通文字，`Type`、`Min`、`Max` 全部失效。
+  整段註解會被當成沒有結構的普通文字（全部當作說明）：所有區塊都不生效，型別改由值推斷，
+  只有文字中的 `{a|b|c}` 仍會被抽出來當候選值。
 - 只取**第一行**，多行沒有意義。
 
 ### 4.2 `Description` — 說明文字
@@ -105,7 +116,7 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 
 - 可以多行，逐行接續；空白行會被略過。
 - 也可以寫成一行：`; Description: Station identifier.`。
-- ⚠️ **續行不要以六個關鍵字加冒號開頭**，否則會被誤判成新區塊：
+- ⚠️ **續行不要以八個關鍵字加冒號開頭**，否則會被誤判成新區塊：
 
   ```ini
   ; Description:
@@ -142,25 +153,25 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
   enableTrace=false
   ```
 
-  ⚠️ 上例的 `false : ...`、`true  : ...` 不是以六個關鍵字開頭，所以是 `Type` 區塊的續行，不會被當成新區塊。`Type` 只取第一行，這兩行只給人看，不影響型別判斷。
+  ⚠️ 上例的 `false : ...`、`true  : ...` 不是以八個關鍵字開頭，所以是 `Type` 區塊的續行，不會被當成新區塊。型別只看 `Type` 的第一行；這兩行由工具另外讀取，取得兩個值的說明與 `(*)` 預設值，所以格式要照寫（`值 : 說明`，只能是 `false` / `true`）。
 
 ### 4.4 `Option` — 可選值（只用於 `Type: Enum`）
 
 ```ini
-; Option:{FCT|RUNIN|AFT}
+; Option: {FCT|RUNIN|AFT}
 ;   FCT   : (*)Functional test.
 ;   RUNIN : Burn-in.
 ;   AFT   : Final test.
 ```
 
-- **候選清單**寫在大括號裡，用 `|` 分隔：`{a|b|c}`。
+- **候選清單**寫在大括號裡，用 `|` 分隔，和其他區塊一樣冒號後空一格：`; Option: {a|b|c}`。
 - **逐項說明**寫成 `候選值 : 說明`，一行一個。
 - 使用 `(*)` 標註預設選項，標在說明文字前面。
 - **逐項說明的冒號要垂直對齊。** 同一段 `Option` 內，把每個候選值用空白補到最長的那一個，
   再空一格接冒號，讓所有 `:` 落在同一欄。
 
   ```ini
-  ; Option:{None|One|Two|OnePointFive}
+  ; Option: {None|One|Two|OnePointFive}
   ;   None         : No stop bit.
   ;   One          : (*)One stop bit.
   ;   Two          : Two stop bits.
@@ -178,6 +189,27 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 - 數字一律用**英文寫法**：小數點是 `.`，不能有千分位逗號。
 - **沒有限制就不要寫**；只有下限或只有上限時，只寫有限制的那一個。
 
+### 4.6 `Visible` / `ReadOnly` — 顯示與唯讀（所有型別皆可用）
+
+```ini
+; Visible: False
+; ReadOnly: True
+```
+
+- `Visible`：是否呈現給使用者。預設 `True`，**只有 `False` 時才寫**。
+- `ReadOnly`：是否唯讀，也就是使用者看得到但改不了。預設 `False`，**只有 `True` 時才寫**。
+  適合由程式或產線決定、只供檢視的值。
+- 只取第一行。值寫 `True` / `False`；解析時也接受 `yes` / `no` / `1` / `0`，不分大小寫。讀不出來的值等同沒寫。
+
+```ini
+; Name: Station Id
+; Description:
+;   Provided by the production line.
+; Type: Text
+; ReadOnly: True
+stationId=FCT01
+```
+
 ---
 
 ## 5. 快速檢查清單
@@ -186,11 +218,12 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 
 - [ ] 註解就貼在對應 key 的上方
 - [ ] 第一行是 `Name:`
-- [ ] 區塊順序是 `Name` → `Description` → `Type` → `Option` → `Min` → `Max`
+- [ ] 區塊順序是 `Name` → `Description` → `Type` → `Option` → `Min` → `Max` → `Visible` → `ReadOnly`
 - [ ] `Type` 是 `Text` / `Int` / `Double` / `Bool` / `Enum` 其中之一
-- [ ] `Type: Enum` 有配 `Option:{...}`；其他型別沒有多寫 `Option`
+- [ ] `Type: Enum` 有配 `Option: {...}`；其他型別沒有多寫 `Option`
 - [ ] `Min` / `Max` 只出現在 `Int` / `Double`，而且真的有限制才寫
-- [ ] `Description` 的續行沒有以六個關鍵字加冒號開頭
+- [ ] `Description` 的續行沒有以八個關鍵字加冒號開頭
+- [ ] `Visible` 只在 `False` 時寫，`ReadOnly` 只在 `True` 時寫
 - [ ] 如果有 `Option`，要有唯一一項標註 `(*)` 的預設選項
 - [ ] `Type: Bool` 沒有寫 `Option`；`Type` 之後依序寫 `false :`、`true :`，預設值以 `(*)` 標在說明文字前面
 - [ ] `Option` 的逐項說明已把冒號垂直對齊（補到最長的候選值，再空一格接 `:`）
@@ -286,7 +319,7 @@ var defaultModeComment =
     " Description:\r\n" +
     "   The mode used when input is disabled, and the initial selection of the dialog.\r\n" +
     " Type: Enum\r\n" +
-    $" Option:{{{nameof(XxxMode.Normal)}|{nameof(XxxMode.Fast)}}}\r\n" +
+    $" Option: {{{nameof(XxxMode.Normal)}|{nameof(XxxMode.Fast)}}}\r\n" +
     $"   {nameof(XxxMode.Normal)} : (*)Run every step.\r\n" +
     $"   {nameof(XxxMode.Fast)}   : Skip the optional steps.";
 ```
@@ -298,11 +331,24 @@ var defaultModeComment =
 ; Description:
 ;   The mode used when input is disabled, and the initial selection of the dialog.
 ; Type: Enum
-; Option:{Normal|Fast}
+; Option: {Normal|Fast}
 ;   Normal : (*)Run every step.
 ;   Fast   : Skip the optional steps.
 DefaultMode=Normal
 ```
+
+**唯讀（ReadOnly）**
+
+```csharp
+var stationIdComment =
+    " Name: Station Id\r\n" +
+    " Description:\r\n" +
+    "   Provided by the production line.\r\n" +
+    " Type: Text\r\n" +
+    " ReadOnly: True";
+```
+
+- `Visible` / `ReadOnly` 寫在所有區塊的最後，順序是 `Visible` 在前、`ReadOnly` 在後。
 
 ### 6.3 Section 註解
 
@@ -317,10 +363,10 @@ iniFile.WriteSectionComment(nameof(Xxx_Setting),
 
 | 錯誤寫法 | 問題 | 正確寫法 |
 |---|---|---|
-| `" Option: Normal, Fast"` | 沒有大括號，不會被解析成候選清單 | `" Option:{Normal|Fast}"` |
-| `Option` 寫在逐項說明之後 | 逐項說明變成上一個區塊的續行 | 先 `Option:{...}`，再逐項說明 |
+| `" Option: Normal, Fast"` | 沒有大括號，不會被解析成候選清單 | `" Option: {Normal|Fast}"` |
+| `Option` 寫在逐項說明之後 | 逐項說明變成上一個區塊的續行 | 先 `Option: {...}`，再逐項說明 |
 | `(*)` 標在說明文字後面，如 `Normal : Run every step. (*)` | `(*)` 要緊接在說明文字前面 | `Normal : (*)Run every step.` |
-| Bool 寫了 `Option:{true|false}` | Bool 不寫 `Option` | 在 `Type: Bool` 之後寫 `false : (*)...` / `true : ...` |
+| Bool 寫了 `Option: {true|false}` | Bool 不寫 `Option` | 在 `Type: Bool` 之後寫 `false : (*)...` / `true : ...` |
 | Bool 的 `false :` / `true :` 寫在 `Description` 裡 | 與規範的區塊位置不一致 | 寫在 `Type: Bool` 之後，`false` 在前 |
 | `" Type: Integer"`、`" Type: String"` | 不是合法型別，等同沒寫 | `Int`、`Text` |
 | `"   Must be 1 or greater."` 而沒有 `Min` | 下限沒有結構化，工具讀不到 | 加 `" Min: 1"` |

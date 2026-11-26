@@ -145,12 +145,10 @@ namespace GroupBoxGenerator
             if (model.Options != null && model.Options.Count > 0) return ValueKind.Enum;
             if (IsBool(model.RawValue)) return ValueKind.Bool;
 
-            int integer;
-            if (int.TryParse(model.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
+            if (int.TryParse(model.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer))
                 return ValueKind.Int;
 
-            double real;
-            if (double.TryParse(model.RawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out real)
+            if (double.TryParse(model.RawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double real)
                 && !double.IsNaN(real) && !double.IsInfinity(real))
                 return ValueKind.Double;
 

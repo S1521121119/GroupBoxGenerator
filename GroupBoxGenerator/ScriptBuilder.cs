@@ -66,7 +66,7 @@ namespace GroupBoxGenerator
                 Description = key.Description ?? string.Empty,
                 Content = key.Content ?? string.Empty,
                 Visible = key.Visible,
-                Enabled = key.Enabled
+                ReadOnly = key.ReadOnly
             };
 
             if (KindRules.UsesRange(key.Kind))
@@ -163,8 +163,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private static ValueKind ParseKind(string kind)
         {
-            ValueKind result;
-            return System.Enum.TryParse(kind, true, out result) ? result : ValueKind.Text;
+            return System.Enum.TryParse(kind, true, out ValueKind result) ? result : ValueKind.Text;
         }
     }
 }

@@ -101,7 +101,7 @@ Update 反寫產出、Analysis 讀回的格式。區塊順序固定：
 ;   PA 最小電壓
 ;   量測下限
 ; Type: Double
-; Option:{FCT|RUNIN|AFT}
+; Option: {FCT|RUNIN|AFT}
 ;   FCT: 功能測試
 ;   RUNIN: 老化
 ;   AFT: 最終測試
@@ -118,7 +118,7 @@ Voltage_PA_min=3.14
 | `Option` | `{a\|b\|c}` 候選清單，子項 `x: 說明` 逐一對應 | 只在 `Type=Enum` |
 | `Min` / `Max` | 數值邊界 | 只在 `Type` 為 `Int`／`Double`，**且不等於該型別的無界慣例值** |
 | `Visible` | 畫不畫這一列，`True`／`False` | 只在 `False`（輸出 `; Visible: False`） |
-| `Enable` | 輸入控制項可否修改，`True`／`False` | 只在 `False`（輸出 `; Enable: False`） |
+| `ReadOnly` | 是否唯讀（看得到、改不了），`True`／`False` | 只在 `True`（輸出 `; ReadOnly: True`） |
 
 無界慣例值：`Int` 是 `int.MinValue` / `int.MaxValue`，`Double` 是 `-Inf` / `Inf`。
 
@@ -126,7 +126,7 @@ Voltage_PA_min=3.14
 
 - 判定為結構化的條件：去掉 `;` 後的**第一行非空行**是 `Name:`。不符就整段走無結構的路徑。
 - 標頭 = 八個關鍵字之一接冒號（忽略大小寫）；其餘行都算上一個標頭的續行。
-- `Visible:`／`Enable:` 取第一行以 bool 解析（true/false/yes/no/1/0），讀不出來＝沒寫，維持預設 `True`。
+- `Visible:`／`ReadOnly:` 取第一行以 bool 解析（true/false/yes/no/1/0），讀不出來＝沒寫，維持預設（`Visible` 為 `True`、`ReadOnly` 為 `False`）。
 - `Type:` 認不得的字樣 → 該 Key 退回值推斷，不擋流程。
 - 只有實際寫出來的區塊會被採用；沒寫的 `Min`/`Max` 各自套該型別的無界慣例值。
 
@@ -189,12 +189,12 @@ Voltage_PA_min=3.14
 | Content | 依 Type 切換 | Enum **且 Options 非空**→`cboPropContent`（ComboBox）／Bool→`chkPropContent`（CheckBox）／其餘（Text、Int、Double）→`txtPropContent`（TextBox） |
 | Description | `txtPropDescription`：多行 TextBox | 對應 `; Description:`，可多行。高度為單行的 3 倍（66px），帶垂直捲軸；Enter 換行，Tab 照樣跳下一欄 |
 | Visible | `chkPropVisible`：CheckBox | 對應 `; Visible:`，預設 True。False → 該列不畫、不佔位 |
-| Enable | `chkPropEnable`：CheckBox | 對應 `; Enable:`，預設 True。False → 輸入控制項停用 |
+| ReadOnly | `chkPropReadOnly`：CheckBox | 對應 `; ReadOnly:`，預設 False。勾選 → 唯讀，輸入控制項停用 |
 
 選控制項的原則：**數值（Int／Double）與文字用 TextBox，列舉用 ComboBox，布林用 CheckBox**。
 
-**Visible／Enable 只管畫面**：不論設成什麼，Export 的 POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 都照樣產生，
-隱藏或停用的欄位值仍然進得去、讀得出來。兩列一律顯示、不驗證，一勾就寫回 model。
+**Visible／ReadOnly 只管畫面**：不論設成什麼，Export 的 POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 都照樣產生，
+隱藏或唯讀的欄位值仍然進得去、讀得出來。兩列一律顯示、不驗證，一勾就寫回 model。
 
 **用不到的列直接隱藏，不置灰**——置灰只是說「不能改」，隱藏才說得清「這個型別根本沒有這個概念」。
 
@@ -231,7 +231,7 @@ Voltage_PA_min=3.14
 | TextBox（Name／Options／Min／Max／Content／Description） | `TextChanged` | 對應欄位；Min/Max 解析不了時寫回該型別的無界慣例值（紅底照樣擋住 Rendering） |
 | `cboPropType` | `SelectedIndexChanged` | 換型別並重建，見下一小節 |
 | `cboPropContent` | `SelectedIndexChanged` | `Content` |
-| CheckBox（Content／Visible／Enable） | `CheckedChanged` | Bool 的 `Content` 寫 `True`／`False`；`Visible`／`Enabled` |
+| CheckBox（Content／Visible／ReadOnly） | `CheckedChanged` | Bool 的 `Content` 寫 `True`／`False`；`Visible`／`ReadOnly` |
 
 程式自己填表時（切換 Key、重建）以 `_suspendEditorEvents` 暫停這些事件，避免把填表當成使用者修改。
 
@@ -259,7 +259,7 @@ Description [連線型態 預設 mock]
             [                ]
             [                ]
 Visible     [x]
-Enable      [x]
+ReadOnly    [ ]
 ```
 
 ### 驗證
@@ -360,7 +360,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "LabelBounds": { "X": 10, "Y": 16, "Width": 107, "Height": 26 },
       "ControlBounds": { "X": 127, "Y": 18, "Width": 160, "Height": 22 },
       "Visible": true,
-      "Enabled": true
+      "ReadOnly": false
     },
     {
       "KeyName": "type",
@@ -383,7 +383,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "LabelBounds": { "X": 10, "Y": 71, "Width": 107, "Height": 26 },
       "ControlBounds": { "X": 127, "Y": 74, "Width": 160, "Height": 20 },
       "Visible": true,
-      "Enabled": true
+      "ReadOnly": false
     },
     {
       "KeyName": "hostCallLogLevel",
@@ -402,7 +402,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "LabelBounds": { "X": 10, "Y": 100, "Width": 107, "Height": 26 },
       "ControlBounds": { "X": 127, "Y": 102, "Width": 160, "Height": 22 },
       "Visible": true,
-      "Enabled": true
+      "ReadOnly": false
     },
     {
       "KeyName": "Voltage_PA_min",
@@ -421,7 +421,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "LabelBounds": { "X": 10, "Y": 129, "Width": 107, "Height": 26 },
       "ControlBounds": { "X": 127, "Y": 131, "Width": 160, "Height": 22 },
       "Visible": true,
-      "Enabled": true
+      "ReadOnly": false
     }
   ]
 }
@@ -446,10 +446,10 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 | `Fields[].Description` | 說明文字，來自註解結構的 `Description` 區塊，用於 tooltip 第二行與 POCO 屬性的 XML 註解 |
 | `Fields[].*Bounds` | 絕對座標（相對 GroupBox 內部），Preview 與 Designer 都直接吃這組數字。`ControlBounds.Height` 是該控制項的**自然高度**，不是固定列高 |
 | `Fields[].Visible` | `false` → Preview 不畫 Label 與控制項；Designer 兩者都輸出 `Visible = false`。排版在產 Script 時已跳過隱藏列（不佔位、Label 寬不計入），隱藏列的 `*Bounds` 只是佔位用的合法值 |
-| `Fields[].Enabled` | `false` → 輸入控制項 `Enabled = false`，Label 不動（tooltip 仍可用） |
+| `Fields[].ReadOnly` | `true` → 輸入控制項 `Enabled = false`（唯讀：看得到、改不了），Label 不動（tooltip 仍可用） |
 
-`Visible`／`Enabled` **只管畫面**：POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 不論值為何都照樣產生。
-手改 Script 漏寫這兩個欄位時視為 `true`。
+`Visible`／`ReadOnly` **只管畫面**：POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 不論值為何都照樣產生。
+手改 Script 漏寫這兩個欄位時，`Visible` 視為 `true`、`ReadOnly` 視為 `false`。
 
 不適用的欄位一律寫 `null`（不省略），讓手改的人一眼看得出有哪些格子可填。
 
@@ -874,7 +874,7 @@ tlpMain
    │        │             │  │                           └─ tlpKeyProperty ─ lstKeyList / pnlValueProperty ─ tlpValueProperty
    │        │             │  │                                lblPropXxx + txtPropKeyName / txtPropName / cboPropType / txtPropOptions
    │        │             │  │                                / txtPropMin / txtPropMax / pnlPropContent（txtPropContent／cboPropContent／chkPropContent）
-   │        │             │  │                                / txtPropDescription / chkPropVisible / chkPropEnable
+   │        │             │  │                                / txtPropDescription / chkPropVisible / chkPropReadOnly
    │        │             │  └─ tpScript ─ txtScript
    │        │             └─ pnlConfigTools ─ btnUpdate              （靠右）
    │        └─ tpPreview ─ tlpPreviewBody                            第 0 列兩欄工具列，第 1 列跨欄
@@ -935,7 +935,7 @@ Voltage_PA_min = 3.14
 ; Description:
 ;   工站別
 ; Type: Enum
-; Option:{FCT|RUNIN|AFT}
+; Option: {FCT|RUNIN|AFT}
 ;   FCT: 功能測試
 ;   RUNIN: 老化
 ;   AFT: 最終測試
@@ -1092,7 +1092,7 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 | 外框到內容距離 | 左右下 10px；上緣 `Margin.Top = 3` | 標題帶下方已有距離，再留 10px 會過鬆 |
 | 輸入控制項伸縮 | `Anchor = Top \| Left \| Right`，Preview／Designer／Copy 三邊一致；Label 不設 | 宿主拉寬時欄位跟著變寬 |
 | 產出的 GroupBox | `Dock = Fill` | 填滿 UserControl |
-| ini 註解結構 | `Name` / `Description` / `Type` / `Option`(+子項) / `Min` / `Max` / `Visible` / `Enable` | 描述一個欄位所需的全部資訊 |
+| ini 註解結構 | `Name` / `Description` / `Type` / `Option`(+子項) / `Min` / `Max` / `Visible` / `ReadOnly` | 描述一個欄位所需的全部資訊 |
 | 註解結構方向 | 雙向：Analysis 優先解析、Update 產出 | 手動改過的型別與範圍不會在下一次 Analysis 被值推斷蓋掉 |
 | Option 逐項說明 | 只存 `KeyModel`，Update 原樣寫回 | 產碼用不到，但不能在工具裡繞一圈就弄丟 |
 | Update 輸出 | 反寫回 `txtTextContent` | ini 文字是唯一來源，改完即可複製帶走 |

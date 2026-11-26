@@ -132,8 +132,7 @@ namespace GroupBoxGenerator
             }
             else if (ScriptKind.Is(field.Kind, ScriptKind.Bool))
             {
-                bool parsed;
-                if (!TryParseBool(field.Content, out parsed))
+                if (!TryParseBool(field.Content, out bool parsed))
                 {
                     errors.Add(string.Format("{0}: Content '{1}' is not a valid bool",
                         tag, field.Content ?? string.Empty));
@@ -214,8 +213,7 @@ namespace GroupBoxGenerator
 
             if (integerOnly)
             {
-                int integer;
-                if (!int.TryParse(field.Content, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
+                if (!int.TryParse(field.Content, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer))
                 {
                     errors.Add(string.Format("{0}: Content '{1}' is not a valid int", tag, field.Content ?? string.Empty));
                     return;
@@ -226,8 +224,7 @@ namespace GroupBoxGenerator
                 errors.Add(string.Format("{0}: DecimalPlaces {1} is outside [0, 15]", tag, field.DecimalPlaces));
             }
 
-            double content;
-            if (!double.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out content))
+            if (!double.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out double content))
             {
                 errors.Add(string.Format("{0}: Content '{1}' is not a valid number", tag, field.Content ?? string.Empty));
                 return;

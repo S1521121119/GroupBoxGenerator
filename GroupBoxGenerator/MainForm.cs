@@ -276,7 +276,7 @@ namespace GroupBoxGenerator
             Content = 6,
             Description = 7,
             Visible = 8,
-            Enable = 9
+            ReadOnly = 9
         }
 
         /// <summary>驗證失敗的欄位底色。</summary>
@@ -429,8 +429,7 @@ namespace GroupBoxGenerator
             lstKeyList.Items.Clear();
             ClearPropertyEditors();
 
-            IList<string> warnings;
-            var model = IniAnalyzer.Parse(txtTextContent.Text, out warnings);
+            var model = IniAnalyzer.Parse(txtTextContent.Text, out IList<string> warnings);
             foreach (var warning in warnings) Log(warning);
 
             if (model == null)
@@ -480,7 +479,7 @@ namespace GroupBoxGenerator
                 { PropertyRow.Content, new Control[] { lblPropContent, pnlPropContent } },
                 { PropertyRow.Description, new Control[] { lblPropDescription, txtPropDescription } },
                 { PropertyRow.Visible, new Control[] { lblPropVisible, chkPropVisible } },
-                { PropertyRow.Enable, new Control[] { lblPropEnable, chkPropEnable } }
+                { PropertyRow.ReadOnly, new Control[] { lblPropReadOnly, chkPropReadOnly } }
             };
 
             ClearPropertyEditors();
@@ -506,7 +505,7 @@ namespace GroupBoxGenerator
                 ShowContentEditor(txtPropContent);
                 txtPropDescription.Clear();
                 chkPropVisible.Checked = false;
-                chkPropEnable.Checked = false;
+                chkPropReadOnly.Checked = false;
                 ClearFieldMarks();
             }
             finally
@@ -540,7 +539,7 @@ namespace GroupBoxGenerator
                 txtPropMax.Text = KindRules.FormatBound(key.Max);
                 txtPropDescription.Text = key.Description;
                 chkPropVisible.Checked = key.Visible;
-                chkPropEnable.Checked = key.Enabled;
+                chkPropReadOnly.Checked = key.ReadOnly;
 
                 ApplyContentEditor(key);
                 ApplyRowVisibility(key);
@@ -585,8 +584,7 @@ namespace GroupBoxGenerator
             }
             else if (key.Kind == ValueKind.Bool)
             {
-                bool parsed;
-                ScriptValidator.TryParseBool(key.Content, out parsed);
+                ScriptValidator.TryParseBool(key.Content, out bool parsed);
                 chkPropContent.Checked = parsed;
                 ShowContentEditor(chkPropContent);
             }
@@ -814,8 +812,7 @@ namespace GroupBoxGenerator
                     return CheckRange(kind, real, text);
 
                 case ValueKind.Bool:
-                    bool parsed;
-                    if (!ScriptValidator.TryParseBool(text, out parsed))
+                    if (!ScriptValidator.TryParseBool(text, out bool parsed))
                         return "Content '" + text + "' is not a valid bool";
                     return null;
 
@@ -923,7 +920,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// Visible／Enable 與 Bool 的 Content 勾選框一改就寫回 model。
+        /// Visible／ReadOnly 與 Bool 的 Content 勾選框一改就寫回 model。
         /// </summary>
         private void PropertyCheck_CheckedChanged(object sender, EventArgs e)
         {
@@ -936,9 +933,9 @@ namespace GroupBoxGenerator
             {
                 key.Visible = chkPropVisible.Checked;
             }
-            else if (sender == chkPropEnable)
+            else if (sender == chkPropReadOnly)
             {
-                key.Enabled = chkPropEnable.Checked;
+                key.ReadOnly = chkPropReadOnly.Checked;
             }
             else if (sender == chkPropContent)
             {
@@ -964,8 +961,7 @@ namespace GroupBoxGenerator
             else if (sender == txtPropMax) row = PropertyRow.Max;
             else row = PropertyRow.Content;
 
-            string error;
-            if (_fieldErrors.TryGetValue(row, out error)) Log("ERROR " + key.KeyName + ": " + error);
+            if (_fieldErrors.TryGetValue(row, out string error)) Log("ERROR " + key.KeyName + ": " + error);
         }
 
         /// <summary>
@@ -1034,8 +1030,7 @@ namespace GroupBoxGenerator
 
             var script = ScriptBuilder.Build(_model, ns, baseName, Font);
 
-            IList<string> errors;
-            if (!ScriptValidator.Validate(script, out errors))
+            if (!ScriptValidator.Validate(script, out IList<string> errors))
             {
                 foreach (var error in errors) Log("ERROR " + error);
                 Log("Rendering aborted");
@@ -1141,8 +1136,7 @@ namespace GroupBoxGenerator
                 return;
             }
 
-            string error;
-            if (!ClipboardExporter.CopyToClipboard(_script, out error))
+            if (!ClipboardExporter.CopyToClipboard(_script, out string error))
             {
                 Log("ERROR copy failed: " + error);
                 return;
@@ -1166,8 +1160,7 @@ namespace GroupBoxGenerator
                 return;
             }
 
-            IList<string> errors;
-            if (!ScriptValidator.Validate(_script, out errors))
+            if (!ScriptValidator.Validate(_script, out IList<string> errors))
             {
                 foreach (var error in errors) Log("ERROR " + error);
                 Log("Export aborted");
@@ -1249,16 +1242,16 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 欄位數後面的補充說明，例「（隱藏 1、不可修改 2）」。全部可見且可修改時為空字串。
-        /// 隱藏／不可修改的欄位照樣輸出，這裡只是提醒畫面上會少看到或改不了哪些。
+        /// 欄位數後面的補充說明，例「（隱藏 1、唯讀 2）」。全部可見且可修改時為空字串。
+        /// 隱藏／唯讀的欄位照樣輸出，這裡只是提醒畫面上會少看到或改不了哪些。
         /// </summary>
         private static string FlagSummary(GenerationScript script)
         {
             var parts = new List<string>();
             var hidden = script.Fields.Count(x => !x.Visible);
-            var disabled = script.Fields.Count(x => !x.Enabled);
+            var readOnly = script.Fields.Count(x => x.ReadOnly);
             if (hidden > 0) parts.Add("隱藏 " + hidden);
-            if (disabled > 0) parts.Add("不可修改 " + disabled);
+            if (readOnly > 0) parts.Add("唯讀 " + readOnly);
             return parts.Count == 0 ? string.Empty : "（" + string.Join("、", parts) + "）";
         }
 
@@ -1285,16 +1278,14 @@ namespace GroupBoxGenerator
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-                string error;
-                var script = ScriptSerializer.Load(dialog.FileName, out error);
+                var script = ScriptSerializer.Load(dialog.FileName, out string error);
                 if (script == null)
                 {
                     Log("ERROR load script failed: " + error);
                     return;
                 }
 
-                IList<string> errors;
-                if (!ScriptValidator.Validate(script, out errors))
+                if (!ScriptValidator.Validate(script, out IList<string> errors))
                 {
                     foreach (var item in errors) Log("ERROR " + item);
                     Log("Script rejected: " + dialog.FileName);
@@ -1343,8 +1334,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private static ValueKind ParseKind(string text, ValueKind fallback)
         {
-            ValueKind kind;
-            return Enum.TryParse(text, true, out kind) ? kind : fallback;
+            return Enum.TryParse(text, true, out ValueKind kind) ? kind : fallback;
         }
 
         /// <summary>
@@ -1352,8 +1342,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private double BoundOr(PropertyRow row, double fallback)
         {
-            double value;
-            return KindRules.TryParseBound(ValueText(row), out value) ? value : fallback;
+            return KindRules.TryParseBound(ValueText(row), out double value) ? value : fallback;
         }
 
         /// <summary>

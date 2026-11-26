@@ -46,7 +46,7 @@ GroupBox 內每個設定值占一列：**左邊右對齊的 Label + 右邊固定
 | Options | 僅 Enum：候選值清單 | `mock, real, sim` |
 | Description | 說明文字（可空） | `上次連線的網卡位址` |
 | Visible | 是否顯示，預設 `true` | |
-| Enabled | 是否可修改，預設 `true` | |
+| ReadOnly | 是否唯讀（看得到、改不了），預設 `false` | |
 
 ### 型別判斷順序
 
@@ -184,8 +184,8 @@ Section=`General`，5 個欄位，假設量得 `LabelWidth = 107`（最長為 `H
 | 輸入控制項 | `Anchor = Top \| Left \| Right`（隨 GroupBox 變寬） |
 | UserControl | `AutoScaleDimensions = new SizeF(6F, 12F)`、`AutoScaleMode = AutoScaleMode.Font`、`Size` = GroupBox 尺寸 |
 
-`Visible = false` 時 Label 與控制項**兩者**都輸出 `Visible = false`；`Enabled = false` 只套在**輸入控制項**（Label 維持可用）。
-兩者都只在為 `false` 時才寫出來；隱藏或停用的欄位仍然產生控制項、方法與 POCO 屬性。
+`Visible = false` 時 Label 與控制項**兩者**都輸出 `Visible = false`；`ReadOnly = true` 時只在**輸入控制項**輸出 `Enabled = false`（Label 維持可用）。
+兩者都只在非預設值時才寫出來；隱藏或唯讀的欄位仍然產生控制項、方法與 POCO 屬性。
 
 ### 依型別
 
@@ -445,7 +445,7 @@ namespace CustomSetting
 ```
 
 > 若某列 `Visible = false`，在該 Label 與控制項區段最後各加 `.Visible = false;`；
-> 若 `Enabled = false`，在控制項區段 `Location` 之前加 `.Enabled = false;`。
+> 若 `ReadOnly = true`，在控制項區段 `Location` 之前加 `.Enabled = false;`。
 
 ---
 
@@ -638,7 +638,7 @@ var setting = ctrl.Presenter.Setting;
 
 ## Step 9（選用）：Label tooltip
 
-若在執行期另外掛 tooltip，共用一個 `ToolTip` 元件，掛在 **Label** 上（不是輸入控制項，這樣停用的欄位也看得到）：
+若在執行期另外掛 tooltip，共用一個 `ToolTip` 元件，掛在 **Label** 上（不是輸入控制項，這樣唯讀的欄位也看得到）：
 
 ```
 Key Name: {KeyName}

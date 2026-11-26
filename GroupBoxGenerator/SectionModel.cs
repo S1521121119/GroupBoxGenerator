@@ -83,13 +83,13 @@ namespace GroupBoxGenerator
         public bool Visible { get; set; }
 
         /// <summary>
-        /// 輸入控制項可否修改，對應註解結構的 <c>; Enable:</c>。
+        /// 是否唯讀（使用者看得到但改不了），對應註解結構的 <c>; ReadOnly:</c>。
         /// <para>
-        /// 只影響畫面：為 <c>false</c> 時控制項設 <c>Enabled = false</c>（Label 不動，tooltip 才看得到）；
+        /// 只影響畫面：為 <c>true</c> 時輸入控制項設 <c>Enabled = false</c>（Label 不動，tooltip 才看得到）；
         /// POCO 屬性與 Set/Get 方法照樣產生。
         /// </para>
         /// </summary>
-        public bool Enabled { get; set; }
+        public bool ReadOnly { get; set; }
 
         /// <summary>
         /// 建立一個預設值為 Text 型別、int 全範圍、可見且可修改的 <see cref="KeyModel"/>。
@@ -107,7 +107,7 @@ namespace GroupBoxGenerator
             Content = string.Empty;
             Description = string.Empty;
             Visible = true;
-            Enabled = true;
+            ReadOnly = false;
         }
     }
 

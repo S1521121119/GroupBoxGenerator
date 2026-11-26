@@ -42,7 +42,7 @@ namespace GroupBoxGenerator
                 var control = BuildControl(field);
                 label.Visible = field.Visible;
                 control.Visible = field.Visible;
-                control.Enabled = field.Enabled;
+                control.Enabled = !field.ReadOnly;
 
                 groupBox.Controls.Add(label);
                 groupBox.Controls.Add(control);
@@ -146,8 +146,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private static CheckBox BuildCheckBox(ScriptField field)
         {
-            bool value;
-            ScriptValidator.TryParseBool(field.Content, out value);
+            ScriptValidator.TryParseBool(field.Content, out bool value);
 
             // AutoSize 必須關掉，否則 CheckBox 會忽略腳本給的高度而自行縮放。
             return new CheckBox { Text = string.Empty, Checked = value, AutoSize = false };
@@ -167,8 +166,7 @@ namespace GroupBoxGenerator
             var max = Bound(field.Max, field, true);
             if (min > max) max = min;
 
-            decimal content;
-            if (!decimal.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out content))
+            if (!decimal.TryParse(field.Content, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal content))
                 content = 0;
             if (content < min) content = min;
             if (content > max) content = max;
