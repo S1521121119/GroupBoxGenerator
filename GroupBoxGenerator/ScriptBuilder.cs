@@ -18,7 +18,7 @@ namespace GroupBoxGenerator
         /// </summary>
         /// <param name="model">來源資料，取自 Config 分頁當下內容。</param>
         /// <param name="ns">產出程式碼的 namespace。</param>
-        /// <param name="baseName">命名基底，由它推導三個類別名與各 enum 型別名。</param>
+        /// <param name="baseName">命名基底，由它推導各類別名與各 enum 型別名。</param>
         /// <param name="labelFont">量測 Label 寬度用的字型。</param>
         /// <returns>可直接餵給 Preview 與 Generator 的腳本。</returns>
         public static GenerationScript Build(SectionModel model, string ns, string baseName, Font labelFont)
@@ -31,7 +31,7 @@ namespace GroupBoxGenerator
                 SectionName = model.Name,
                 SectionComment = model.Comment,
                 ControlClassName = baseName + "Control",
-                PresenterClassName = baseName + "Presenter",
+                BinderClassName = baseName + "Binder",
                 SettingClassName = baseName
             };
 
@@ -85,7 +85,7 @@ namespace GroupBoxGenerator
 
             if (key.Kind == ValueKind.Enum)
             {
-                field.EnumTypeName = baseName + identifier;
+                field.EnumTypeName = NamingHelper.ToUpperSnakeCase(baseName) + "_" + NamingHelper.ToUpperSnakeCase(identifier);
                 field.Options = key.Options
                     .Select(x => new ScriptEnumOption { Value = x, Member = NamingHelper.ToSafeIdentifier(x) })
                     .ToList();

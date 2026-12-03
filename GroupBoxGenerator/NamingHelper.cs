@@ -35,6 +35,14 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
+        /// 轉成 UPPER_SNAKE。<c>lastMacAddress</c> → <c>LAST_MAC_ADDRESS</c>。
+        /// </summary>
+        public static string ToUpperSnakeCase(string text)
+        {
+            return string.Join("_", SplitWords(text)).ToUpperInvariant();
+        }
+
+        /// <summary>
         /// 轉成顯示文字。<c>lastMacAddress</c> → <c>Last Mac Address</c>。
         /// </summary>
         public static string ToDisplayText(string text)

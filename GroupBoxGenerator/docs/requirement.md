@@ -37,7 +37,7 @@ ini text (txtTextContent) ──Analysis──▶ Config 分頁 ─────�
 - **Analysis**：ini 文字 → Config 分頁（Section／Key 清單／屬性表），接著**自動跑一次 Rendering**。
 - **Update**：Config 分頁當下內容 → 重跑 Rendering → 成功後反寫成 ini 文字（帶結構化註解）放回 `txtTextContent`。Analysis 的反向。
 - **Rendering**：Config 分頁當下內容 → **Script**，再由 Script 畫出 Preview。**沒有獨立按鈕**，由 Analysis 與 Update 觸發。
-- **Export**：**只讀 Script** → 三個 .cs 檔。
+- **Export**：**只讀 Script** → 四個 .cs 檔。
 - **Copy**：**只讀 Script** → 剪貼簿，可直接貼進 Visual Studio 的 WinForms 設計工具畫面。
 
 Analysis 與 Update 兩顆按鈕**依內容有沒有改變決定是否可用**，規則見第 11 節。
@@ -193,7 +193,7 @@ Voltage_PA_min=3.14
 
 選控制項的原則：**數值（Int／Double）與文字用 TextBox，列舉用 ComboBox，布林用 CheckBox**。
 
-**Visible／ReadOnly 只管畫面**：不論設成什麼，Export 的 POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 都照樣產生，
+**Visible／ReadOnly 只管畫面**：不論設成什麼，Export 的 POCO、控制項屬性與事件、Binder 都照樣產生，
 隱藏或唯讀的欄位值仍然進得去、讀得出來。兩列一律顯示、不驗證，一勾就寫回 model。
 
 **用不到的列直接隱藏，不置灰**——置灰只是說「不能改」，隱藏才說得清「這個型別根本沒有這個概念」。
@@ -320,13 +320,13 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 
 ```json
 {
-  "SchemaVersion": 4,
+  "SchemaVersion": 5,
   "Namespace": "CustomSetting",
   "BaseName": "General",
   "SectionName": "General",
   "SectionComment": "",
   "ControlClassName": "GeneralControl",
-  "PresenterClassName": "GeneralPresenter",
+  "BinderClassName": "GeneralBinder",
   "SettingClassName": "General",
   "Layout": {
     "Pad": 10,
@@ -374,7 +374,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "Min": null,
       "Max": null,
       "DecimalPlaces": 0,
-      "EnumTypeName": "GeneralType",
+      "EnumTypeName": "GENERAL_TYPE",
       "Options": [
         { "Value": "mock", "Member": "Mock" },
         { "Value": "real", "Member": "Real" },
@@ -431,13 +431,13 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 
 | 欄位 | 說明 |
 |---|---|
-| `SchemaVersion` | 固定 `4`。載入時不符即擋下並 Log ERROR |
+| `SchemaVersion` | 固定 `5`。載入時不符即擋下並 Log ERROR |
 | `Namespace` / `BaseName` | 來自 Config 分頁 |
 | `SectionName` / `SectionComment` | 只用於 GroupBox 文字與產碼註解 |
-| `ControlClassName` / `PresenterClassName` / `SettingClassName` | 已推導完的類別名。**改這裡就等於改產出的類別名**，Export 不會從 `BaseName` 重推 |
+| `ControlClassName` / `BinderClassName` / `SettingClassName` | 已推導完的類別名。**改這裡就等於改產出的類別名**，Export 不會從 `BaseName` 重推 |
 | `Layout.*` | 已算好的排版常數與尺寸，Preview 與 Designer 共用同一組數字。`ContentTop` 是標題帶佔掉的高度（跟著字型走） |
 | `Fields[].Kind` | `Text` / `Int` / `Double` / `Bool` / `Enum` |
-| `Fields[].PropertyName` | POCO 屬性名，也用來組 `Set{PropertyName}` / `Get{PropertyName}` |
+| `Fields[].PropertyName` | 控制項／Binder／POCO 的屬性名，也用來組 `{PropertyName}ValueChanged` 等成員名 |
 | `Fields[].LabelName` / `ControlName` | Designer 產出的欄位名 |
 | `Fields[].Options` | 僅 Enum 用。`Value` = ini 原字（給 Preview 下拉與 `Enum.Parse`），`Member` = 產出的 enum 成員名 |
 | `Fields[].Content` | 一律存成字串，語意依 `Kind` 解讀。Enum 存 `Value`（非 `Member`） |
@@ -448,7 +448,7 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
 | `Fields[].Visible` | `false` → Preview 不畫 Label 與控制項；Designer 兩者都輸出 `Visible = false`。排版在產 Script 時已跳過隱藏列（不佔位、Label 寬不計入），隱藏列的 `*Bounds` 只是佔位用的合法值 |
 | `Fields[].ReadOnly` | `true` → 輸入控制項 `Enabled = false`（唯讀：看得到、改不了），Label 不動（tooltip 仍可用） |
 
-`Visible`／`ReadOnly` **只管畫面**：POCO 屬性、Set/Get 方法、Presenter 的 Pull/Push 不論值為何都照樣產生。
+`Visible`／`ReadOnly` **只管畫面**：POCO、控制項屬性與事件、Binder 不論值為何都照樣產生。
 手改 Script 漏寫這兩個欄位時，`Visible` 視為 `true`、`ReadOnly` 視為 `false`。
 
 不適用的欄位一律寫 `null`（不省略），讓手改的人一眼看得出有哪些格子可填。
@@ -482,11 +482,14 @@ Load／Save 在主選單 **File**：`File ▸ Load Script`（`tsmiLoadScript`）
 
 Rendering 產出 Script 後、載入時、Export 前各跑一次，任一條不過就擋下並逐條 Log ERROR：
 
-- `SchemaVersion` 不等於 4
-- `Namespace` / `BaseName` / `ControlClassName` / `PresenterClassName` / `SettingClassName` 空白或非合法 C# 識別字
+- `SchemaVersion` 不等於 5
+- `Namespace` / `BaseName` / `ControlClassName` / `BinderClassName` / `SettingClassName` 空白或非合法 C# 識別字
 - `Fields` 為空
 - 任一 `Field` 的 `PropertyName` / `LabelName` / `ControlName` 空白或非合法識別字
 - `LabelName` / `ControlName` / `PropertyName` 在整份 Script 內重複
+- `PropertyName`、`{PropertyName}ValueChanged`、`On{PropertyName}ValueChanged` 與 `UserControl` 的 public／protected 成員同名（例：`Name`、`Text`、`Size`）
+- `PropertyName` 與 Binder／POCO 成員（`Setting`、`PushToView`、`PullFromView`、`Copy`、`_view`、`_setting`、`object` 的成員）或 `System` 同名，或與三個類別名之一相同
+- 產出成員名彼此重複（例：key `A` 與 `GetA`）
 - `Kind` 不是 `Text` / `Int` / `Double` / `Bool` / `Enum` 五種之一
 - `Kind=Enum` 但 `Options` 空、或 `EnumTypeName` 非合法識別字、或任一 `Member` 非合法識別字、或 `Member` 重複、或 `Content` 不在 `Options` 的 `Value` 之中
 - `Kind=Int` 但 `Min > Max`、或 `Content` 非合法 int、或 `Content` 不在 `[Min, Max]` 內
@@ -600,7 +603,7 @@ CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，�
 按鈕在 **Preview 分頁工具列的右側**（左側是 Copy）。兩顆都是對「下方看到的那個 GroupBox」動作，擺在一起。
 
 **流程**：取當下 Script → 跑 4.4 驗證 → **確認視窗列出將輸出的內容** → `FolderSelectDialog` 選目錄 →
-若有同名檔則 `MessageBox` 列出並問是否覆寫 → 寫三個檔（UTF-8 含 BOM）→ Log。
+若有同名檔則 `MessageBox` 列出並問是否覆寫 → 寫四個檔（UTF-8 含 BOM）→ Log。
 
 - 尚無 Script（沒 Analysis 過、也沒 Load 過）→ 擋下並 Log `ERROR no script; press Analysis or load a script first`。
 - Script 驗證不過 → 逐條 Log ERROR，再 Log `Export aborted`。
@@ -613,14 +616,16 @@ CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，�
 `MessageBox`（`OKCancel`、Information 圖示，標題 `Export`），在選目錄**之前**跳出，內容全部取自 Script：
 
 ```
-將依目前的 Script 輸出以下 3 個檔案：
+將依目前的 Script 輸出以下 4 個檔案：
 
 • GeneralControl.cs
-    UserControl GeneralControl（Set/Get 方法）
+    UserControl GeneralControl（屬性與變更事件）
 • GeneralControl.Designer.cs
     版面配置（InitializeComponent）
-• GeneralPresenter.cs
-    enum GeneralType、General（POCO）、GeneralPresenter
+• General.cs
+    enum GENERAL_TYPE、General（POCO）
+• GeneralBinder.cs
+    GeneralBinder
 
 Namespace：CustomSetting
 欄位數：5
@@ -628,17 +633,18 @@ Namespace：CustomSetting
 按「確定」後選擇輸出資料夾。
 ```
 
-- Presenter 那一行的 `enum ...` 只在有 Enum 欄位時出現，多個 enum 以逗號分隔。
+- `{SettingClassName}.cs` 那一行的 `enum ...` 只在有 Enum 欄位時出現，多個 enum 以逗號分隔。
 - 檔名與類別名一律走 `CodeGenerator.*FileName` 與 Script 欄位，與實際寫出的檔案保證一致。
 
-### 產出三檔
+### 產出四檔
 
 檔名與類別名一律取自 Script（`ControlClassName` 等），不從 `BaseName` 重推：
 
 ```
-{ControlClassName}.cs           class {ControlClassName} : UserControl（Set/Get 方法 + Presenter 建立）
+{ControlClassName}.cs           class {ControlClassName} : UserControl（屬性 + 變更事件）
 {ControlClassName}.Designer.cs  InitializeComponent()（版面；內部 GroupBox 欄位取 Layout.GroupBoxName）
-{PresenterClassName}.cs         enum {EnumTypeName} / class {SettingClassName} (POCO) / class {PresenterClassName}
+{SettingClassName}.cs           enum {EnumTypeName} / class {SettingClassName} (POCO)
+{BinderClassName}.cs            class {BinderClassName}
 ```
 
 ### Designer 版面的伸縮
@@ -656,13 +662,13 @@ Config 分頁提供 `BaseName` 一欄（預設 `PascalCase(Section)`），產 Sc
 |---|---|---|---|
 | UserControl | `{Base}Control` | `GeneralControl` | `ControlClassName` |
 | POCO | `{Base}` | `General` | `SettingClassName` |
-| Presenter | `{Base}Presenter` | `GeneralPresenter` | `PresenterClassName` |
-| enum | `{Base}{Key}` | `GeneralType` | `Fields[].EnumTypeName` |
+| Binder | `{Base}Binder` | `GeneralBinder` | `BinderClassName` |
+| enum | `{BASE}_{KEY}`（UPPER_SNAKE） | `GENERAL_TYPE` | `Fields[].EnumTypeName` |
 
 ### 識別字命名規則（與既有 `MainForm` 一致）
 
 - 控制項欄位：型別前綴 + PascalCase → `lblLastMacAddress` / `txtLastMacAddress` / `nudHostCallLogLevel` / `cmbType` / `chkEnableTrace` / `gbxGeneral`
-- 私有資料欄位：`_camelCase` → `_setting`、`_view`、`_presenter`
+- 私有資料欄位：`_camelCase` → `_setting`、`_view`
 - 公開成員：PascalCase
 - ini key 含非法識別字字元時清成合法識別字，Log 記一筆
 
@@ -676,98 +682,29 @@ Config 分頁提供 `BaseName` 一欄（預設 `PascalCase(Section)`），產 Sc
 
 ### 執行緒安全
 
-所有對 UI 元件的讀寫都走 `InvokeRequired` / `Invoke` 遞迴自呼叫的固定結構，**逐 Field 一組方法**，且**一律用 `Action` + 局部變數捱回**（不用 `Func`）。方法住在 UserControl（控制項維持 `private`，**不改 `internal`**）：
-
-```csharp
-// GeneralControl.cs
-public void SetType(GeneralType value)
-{
-    if (cmbType.InvokeRequired)
-    {
-        cmbType.Invoke(new Action(() => SetType(value)));
-    }
-    else
-    {
-        cmbType.SelectedItem = value;
-    }
-}
-
-public new GeneralType GetType()
-{
-    var result = default(GeneralType);
-    if (cmbType.InvokeRequired)
-    {
-        cmbType.Invoke(new Action(() => result = GetType()));
-    }
-    else
-    {
-        result = (GeneralType)cmbType.SelectedItem;
-    }
-    return result;
-}
-```
-
-方法名為 `Set{PropertyName}` / `Get{PropertyName}`，控制項名取 `ControlName`。
+所有對 UI 元件的讀寫都走 `InvokeRequired` / `Invoke` 遞迴自呼叫的固定結構，**逐 Field 一組 private `Set{PropertyName}` / `Get{PropertyName}`**，且**一律用 `Action` + 局部變數捱回**（不用 `Func`）。控制項欄位維持 `private`，**不改 `internal`**。寫入控制項接不住的值（數值超出範圍、NaN、未定義的列舉）時先拋 `ArgumentOutOfRangeException`。
 
 ### UserControl 對外介面
 
-**不產強型別 property**，只有上述 Set/Get 方法，外加公開 Presenter：
-
-```csharp
-private readonly GeneralPresenter _presenter;
-public GeneralPresenter Presenter => _presenter;
-
-public GeneralControl()
-{
-    InitializeComponent();
-    _presenter = new GeneralPresenter(this);
-}
-```
+逐欄位一個公開屬性與 `{PropertyName}ValueChanged` 事件（`EventHandler<T>`），`protected virtual On{PropertyName}ValueChanged`。控制項**不認識 Binder**，可單獨使用（需要 `{SettingClassName}.cs` 提供 enum）。
 
 宿主用法：
 
 ```csharp
-ctrl.SetType(GeneralType.Real);   // 單一 Key
-ctrl.Presenter.Pull();                    // 整組
-var s = ctrl.Presenter.Setting;
+ctrl.Type = GENERAL_TYPE.Real;            // 單一 Key
+var binder = new GeneralBinder(ctrl);
+var s = binder.Setting;                   // 整組（複本）
 ```
 
-### Presenter 內容
+### Binder 內容
 
-持有 `_view` 與 `_setting`，公開 `Setting`，並產生 Pull（View → Setting）/ Push（Setting → View），內部只是把 Set/Get 方法串起來。
+持有 `_view` 與 `_setting`（畫面的鏡像）：
 
-```csharp
-public class GeneralPresenter
-{
-    private readonly GeneralControl _view;
-    private General _setting = new General();
+- 建構子檢查 null、訂閱所有 `…ValueChanged`、從畫面讀一次。
+- `Setting`：取得複本；指定時推到畫面，任一欄位被拒絕就還原成指定前的值並拋出，最後一律從畫面讀回；指定 `null` 拋 `ArgumentNullException`。
+- 逐欄屬性：讀 `_setting`；寫入時先寫畫面再從畫面讀回。
 
-    public General Setting
-    {
-        get => _setting;
-        set => _setting = value;
-    }
-
-    public GeneralPresenter(GeneralControl view)
-    {
-        _view = view;
-    }
-
-    public void Pull()   // View → Setting
-    {
-        _setting.LastMacAddress = _view.GetLastMacAddress();
-        _setting.Type = _view.GetType();
-        // ...
-    }
-
-    public void Push()   // Setting → View
-    {
-        _view.SetLastMacAddress(_setting.LastMacAddress);
-        _view.SetType(_setting.Type);
-        // ...
-    }
-}
-```
+完整範例見 `GroupBoxStyleGuide.md` Step 7、Step 8。
 
 **不產 `ResultData`、不做 BackColor 成敗上色。**
 
@@ -792,7 +729,8 @@ public class GeneralPresenter
 [2026-08-21 14:04:31.771]	Export start (from script)
 [2026-08-21 14:04:35.902]	Wrote D:\out\GeneralControl.cs
 [2026-08-21 14:04:35.904]	Wrote D:\out\GeneralControl.Designer.cs
-[2026-08-21 14:04:35.906]	Wrote D:\out\GeneralPresenter.cs
+[2026-08-21 14:04:35.906]	Wrote D:\out\General.cs
+[2026-08-21 14:04:35.906]	Wrote D:\out\GeneralBinder.cs
 [2026-08-21 14:04:35.907]	Export done
 ```
 
@@ -1063,12 +1001,13 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 
 | 議題 | 決定 | 理由 |
 |---|---|---|
-| Export 輸出 | UserControl 三檔：`.cs` + `.Designer.cs` + `Presenter.cs` | 直接加進 WinForms 專案即可用，Visual Studio 設計工具能開啟 |
+| Export 輸出 | 四檔：`{Base}Control.cs` + `.Designer.cs` + `{Base}.cs` + `{Base}Binder.cs` | 直接加進 WinForms 專案即可用，Visual Studio 設計工具能開啟 |
 | UserControl 基底 | `UserControl`，內含一個 GroupBox | 宿主整塊放置、可 Dock；GroupBox 負責標題與外框 |
-| UserControl 對外 | 只有 `Set{X}`／`Get{X}` 方法與 `Presenter` | 每個方法自帶跨執行緒處理，宿主不必自己 Invoke |
-| 控制項可見度 | `private` | 外部只能經由方法存取，執行緒安全有保證 |
+| UserControl 對外 | 公開屬性與 `{X}ValueChanged` 事件 | 屬性自帶跨執行緒處理；控制項不依賴 Binder，可單獨使用 |
+| 成員撞名 | 驗證時擋下，不自動改名 | 由使用者在腳本裡決定名稱 |
+| 控制項可見度 | `private` | 外部只能經由屬性存取，執行緒安全有保證 |
 | Invoke 讀值寫法 | `Action` + 局部變數 | 讀、寫兩種方法的結構一致 |
-| Presenter 取得控制項 | 不取，只呼叫 UserControl 的方法 | Presenter 不碰控制項，與畫面解耦 |
+| Binder 取得控制項 | 不取，只用 UserControl 的屬性與事件 | Binder 不碰控制項，與畫面解耦 |
 | Enum 候選來源 | 註解（結構化 `Option:` 或 `{a\|b\|c}`），可在屬性表手動增刪改 | 註解寫不全時仍能在工具內補齊 |
 | enum 成員大小寫 | PascalCase，`Enum.Parse(..., ignoreCase: true)` 讀回 | 符合 C# 命名慣例，又能讀 ini 的原字 |
 | Label 文字 | `; Name:`；沒寫則由 key 拆詞加空格 | 顯示名可自訂，沒寫也有可讀的預設 |
@@ -1124,7 +1063,7 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 | Load／Save Script | 主選單 `File` | 檔案操作集中在選單 |
 | Script 顯示位置 | Config 分頁內的子分頁（Editor／Script） | 與產生它的屬性編輯畫面相鄰 |
 | Export 按鈕位置 | Preview 分頁工具列右側 | 與它輸出的 GroupBox 放在一起 |
-| Export 前確認 | `MessageBox` 列出三檔、各檔內容、Namespace、欄位數 | 選目錄前就知道會寫出什麼 |
+| Export 前確認 | `MessageBox` 列出四檔、各檔內容、Namespace、欄位數 | 選目錄前就知道會寫出什麼 |
 | 選輸出目錄 | Vista 風格 `FolderSelectDialog` | 可直接貼路徑 |
 | Copy 的序列化 | 開離線 `DesignSurface` 當主機 | 沒有主機時屬性不會被序列化 |
 | Copy 的控制項來源 | `GroupBoxRenderer` 畫範本再抄屬性 | Preview 與 Copy 保證一致，不維護第二套建構邏輯 |

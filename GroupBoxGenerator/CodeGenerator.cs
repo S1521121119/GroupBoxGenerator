@@ -7,7 +7,7 @@ using System.Text;
 namespace GroupBoxGenerator
 {
     /// <summary>
-    /// 依 <see cref="GenerationScript"/> 產出三個 .cs 檔的內容。
+    /// 依 <see cref="GenerationScript"/> 產出四個 .cs 檔的內容。
     /// <para>
     /// 本類別<b>只讀腳本</b>：不得引用 SectionModel，也不得呼叫 NamingHelper 或 LayoutMetrics。
     /// 所有類別名、欄位名、方法名與座標都直接輸出腳本裡的字面值，這裡不做任何推導或計算。
@@ -27,14 +27,20 @@ namespace GroupBoxGenerator
             return script.ControlClassName + ".Designer.cs";
         }
 
-        /// <summary>取 Presenter 檔名。</summary>
-        public static string PresenterFileName(GenerationScript script)
+        /// <summary>取 Setting（enum 與 POCO）檔名。</summary>
+        public static string SettingFileName(GenerationScript script)
         {
-            return script.PresenterClassName + ".cs";
+            return script.SettingClassName + ".cs";
+        }
+
+        /// <summary>取 Binder 檔名。</summary>
+        public static string BinderFileName(GenerationScript script)
+        {
+            return script.BinderClassName + ".cs";
         }
 
         /// <summary>
-        /// 產生 <c>{ControlClassName}.cs</c>：UserControl 本體、公開的 Presenter 與逐欄位的 Set/Get 方法。
+        /// 產生 <c>{ControlClassName}.cs</c>：UserControl 本體，逐欄位的公開屬性與變更事件。控制項不認識 Binder。
         /// </summary>
         public static string GenerateControl(GenerationScript script)
         {
@@ -46,24 +52,35 @@ namespace GroupBoxGenerator
             builder.AppendLine("namespace " + script.Namespace);
             builder.AppendLine("{");
             builder.AppendLine("    /// <summary>");
-            builder.AppendLine("    /// " + script.SectionName + " 設定的輸入介面。");
+            builder.AppendLine("    /// " + EscapeXml(script.SectionName) + " 設定的輸入介面。");
             builder.AppendLine("    /// </summary>");
             builder.AppendLine("    public partial class " + script.ControlClassName + " : UserControl");
             builder.AppendLine("    {");
-            builder.AppendLine("        private readonly " + script.PresenterClassName + " _presenter;");
+
+            for (var i = 0; i < script.Fields.Count; i++)
+            {
+                var field = script.Fields[i];
+                if (i > 0) builder.AppendLine();
+                AppendSummary(builder, "        ", field.KeyName + " 的值變更時觸發。");
+                builder.AppendLine("        public event EventHandler<" + ClrTypeOf(field) + "> " + field.PropertyName + "ValueChanged;");
+            }
+
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine();
+                AppendSummary(builder, "        ", DescriptionOf(field) + "\n可從任意執行緒存取。");
+                builder.AppendLine("        public " + ClrTypeOf(field) + " " + field.PropertyName);
+                builder.AppendLine("        {");
+                builder.AppendLine("            get => Get" + field.PropertyName + "();");
+                builder.AppendLine("            set => Set" + field.PropertyName + "(value);");
+                builder.AppendLine("        }");
+            }
+
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 這個控制項專屬的 Presenter，供宿主整組存取設定值。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public " + script.PresenterClassName + " Presenter => _presenter;");
-            builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 建立控制項並掛上 Presenter。");
-            builder.AppendLine("        /// </summary>");
+            AppendSummary(builder, "        ", "建立控制項。");
             builder.AppendLine("        public " + script.ControlClassName + "()");
             builder.AppendLine("        {");
             builder.AppendLine("            InitializeComponent();");
-            builder.AppendLine("            _presenter = new " + script.PresenterClassName + "(this);");
             builder.AppendLine("        }");
 
             foreach (var field in script.Fields)
@@ -72,23 +89,36 @@ namespace GroupBoxGenerator
                 AppendGetMethod(builder, field);
             }
 
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine();
+                AppendSummary(builder, "        ", "觸發 " + field.PropertyName + "ValueChanged。");
+                builder.AppendLine("        protected virtual void On" + field.PropertyName + "ValueChanged(" + ClrTypeOf(field) + " e)");
+                builder.AppendLine("        {");
+                builder.AppendLine("            " + field.PropertyName + "ValueChanged?.Invoke(this, e);");
+                builder.AppendLine("        }");
+            }
+
+            foreach (var field in script.Fields)
+            {
+                AppendHandlerMethod(builder, field);
+            }
+
             builder.AppendLine("    }");
             builder.AppendLine("}");
             return builder.ToString();
         }
 
         /// <summary>
-        /// 產出單一欄位的 Set 方法（Setting → View），使用 <c>Action</c> 遞迴自呼叫的固定結構。
+        /// 產出單一欄位的 private Set 方法，使用 <c>Action</c> 遞迴自呼叫的固定結構。
+        /// 控制項接不住的值（超出範圍、未定義的列舉）在寫入前就拋例外。
         /// </summary>
         private static void AppendSetMethod(StringBuilder builder, ScriptField field)
         {
             var control = field.ControlName;
 
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 寫入 " + field.KeyName + " 的值。可從任意執行緒呼叫。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public " + NewModifier(field, "Set") + "void Set" + field.PropertyName + "(" + ClrTypeOf(field) + " value)");
+            builder.AppendLine("        private " + NewModifier(field, "Set") + "void Set" + field.PropertyName + "(" + ClrTypeOf(field) + " value)");
             builder.AppendLine("        {");
             builder.AppendLine("            if (" + control + ".InvokeRequired)");
             builder.AppendLine("            {");
@@ -96,13 +126,47 @@ namespace GroupBoxGenerator
             builder.AppendLine("            }");
             builder.AppendLine("            else");
             builder.AppendLine("            {");
+            AppendSetGuard(builder, field);
             builder.AppendLine("                " + AssignToControl(field) + ";");
             builder.AppendLine("            }");
             builder.AppendLine("        }");
         }
 
         /// <summary>
-        /// 產出單一欄位的 Get 方法（View → Setting）。一律用區域變數捱回，不用 <c>Func</c>。
+        /// 產出寫入前的檢查。只有數值與列舉欄位需要。
+        /// </summary>
+        private static void AppendSetGuard(StringBuilder builder, ScriptField field)
+        {
+            var control = field.ControlName;
+            string condition;
+            string message;
+
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum))
+            {
+                condition = "!System.Enum.IsDefined(typeof(" + field.EnumTypeName + "), value)";
+                message = "\"" + field.PropertyName + " must be a defined " + field.EnumTypeName + " value.\"";
+            }
+            else if (IsNumeric(field))
+            {
+                condition = ScriptKind.Is(field.Kind, ScriptKind.Double)
+                    ? "double.IsNaN(value) || value < (double)" + control + ".Minimum || value > (double)" + control + ".Maximum"
+                    : "value < " + control + ".Minimum || value > " + control + ".Maximum";
+                message = "$\"" + field.PropertyName + " must be between {" + control + ".Minimum} and {" + control + ".Maximum}.\"";
+            }
+            else
+            {
+                return;
+            }
+
+            builder.AppendLine("                if (" + condition + ")");
+            builder.AppendLine("                {");
+            builder.AppendLine("                    throw new ArgumentOutOfRangeException(nameof(value), value, " + message + ");");
+            builder.AppendLine("                }");
+            builder.AppendLine();
+        }
+
+        /// <summary>
+        /// 產出單一欄位的 private Get 方法。一律用區域變數捱回，不用 <c>Func</c>。
         /// </summary>
         private static void AppendGetMethod(StringBuilder builder, ScriptField field)
         {
@@ -110,10 +174,7 @@ namespace GroupBoxGenerator
             var clrType = ClrTypeOf(field);
 
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 讀出 " + field.KeyName + " 目前的值。可從任意執行緒呼叫。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public " + NewModifier(field, "Get") + clrType + " Get" + field.PropertyName + "()");
+            builder.AppendLine("        private " + NewModifier(field, "Get") + clrType + " Get" + field.PropertyName + "()");
             builder.AppendLine("        {");
             builder.AppendLine("            var result = default(" + clrType + ");");
             builder.AppendLine("            if (" + control + ".InvokeRequired)");
@@ -126,6 +187,58 @@ namespace GroupBoxGenerator
             builder.AppendLine("            }");
             builder.AppendLine("            return result;");
             builder.AppendLine("        }");
+        }
+
+        /// <summary>
+        /// 產出控制項事件的處理常式：把控制項目前的值轉發成 <c>{PropertyName}ValueChanged</c>。
+        /// </summary>
+        private static void AppendHandlerMethod(StringBuilder builder, ScriptField field)
+        {
+            var raise = "On" + field.PropertyName + "ValueChanged";
+
+            builder.AppendLine();
+            builder.AppendLine("        private void " + HandlerNameOf(field) + "(object sender, EventArgs e)");
+            builder.AppendLine("        {");
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum))
+            {
+                builder.AppendLine("            if (" + field.ControlName + ".SelectedItem is " + field.EnumTypeName + " value)");
+                builder.AppendLine("            {");
+                builder.AppendLine("                " + raise + "(value);");
+                builder.AppendLine("            }");
+            }
+            else
+            {
+                builder.AppendLine("            " + raise + "(" + ReadFromControl(field) + ");");
+            }
+            builder.AppendLine("        }");
+        }
+
+        /// <summary>
+        /// 取欄位控制項用來回報變更的事件名。
+        /// </summary>
+        private static string EventNameOf(ScriptField field)
+        {
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return "SelectedIndexChanged";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return "CheckedChanged";
+            if (IsNumeric(field)) return "ValueChanged";
+            return "TextChanged";
+        }
+
+        /// <summary>
+        /// 事件處理常式名，例 <c>NudA_ValueChanged</c>。Control 與 Designer 共用。
+        /// </summary>
+        private static string HandlerNameOf(ScriptField field)
+        {
+            var name = field.ControlName;
+            return char.ToUpperInvariant(name[0]) + name.Substring(1) + "_" + EventNameOf(field);
+        }
+
+        /// <summary>
+        /// 欄位的說明文字；沒有 Description 時退回 KeyName。
+        /// </summary>
+        private static string DescriptionOf(ScriptField field)
+        {
+            return string.IsNullOrWhiteSpace(field.Description) ? field.KeyName : field.Description;
         }
 
         /// <summary>
@@ -261,7 +374,7 @@ namespace GroupBoxGenerator
         /// <para>
         /// <c>ReadOnly</c> 的欄位輸出 <c>Enabled = false</c>，<c>Visible</c> 只在 <c>false</c> 時輸出，
         /// 與 Visual Studio 只序列化非預設值的行為一致。
-        /// 控制項本身一律產生：Set/Get 方法要靠它存取值。
+        /// 控制項本身一律產生：公開屬性要靠它存取值。
         /// </para>
         /// </summary>
         private static void AppendControlDesigner(StringBuilder builder, ScriptField field, int tabIndex)
@@ -330,12 +443,14 @@ namespace GroupBoxGenerator
             }
 
             if (!field.Visible) builder.AppendLine("            this." + name + ".Visible = false;");
+
+            builder.AppendLine("            this." + name + "." + EventNameOf(field) + " += new System.EventHandler(this." + HandlerNameOf(field) + ");");
         }
 
         /// <summary>
-        /// 產生 <c>{PresenterClassName}.cs</c>：各 enum 型別、POCO 與 Presenter 三段同檔。
+        /// 產生 <c>{SettingClassName}.cs</c>：各 enum 型別與 POCO。
         /// </summary>
-        public static string GeneratePresenter(GenerationScript script)
+        public static string GenerateSetting(GenerationScript script)
         {
             var builder = new StringBuilder();
 
@@ -370,57 +485,125 @@ namespace GroupBoxGenerator
             {
                 var field = script.Fields[i];
                 if (i > 0) builder.AppendLine();
-                AppendSummary(builder, "        ", string.IsNullOrWhiteSpace(field.Description) ? field.KeyName : field.Description);
+                AppendSummary(builder, "        ", DescriptionOf(field));
                 builder.AppendLine("        public " + ClrTypeOf(field) + " " + field.PropertyName + " { get; set; }");
             }
             builder.AppendLine("    }");
-            builder.AppendLine();
+            builder.AppendLine("}");
+            return builder.ToString();
+        }
 
-            builder.AppendLine("    /// <summary>");
-            builder.AppendLine("    /// 在 " + script.ControlClassName + " 與 " + script.SettingClassName + " 之間搬值。");
-            builder.AppendLine("    /// </summary>");
-            builder.AppendLine("    public class " + script.PresenterClassName);
+        /// <summary>
+        /// 產生 <c>{BinderClassName}.cs</c>：讓 POCO 保持為控制項畫面的鏡像。
+        /// </summary>
+        public static string GenerateBinder(GenerationScript script)
+        {
+            var builder = new StringBuilder();
+            var control = script.ControlClassName;
+            var setting = script.SettingClassName;
+
+            builder.AppendLine("using System;");
+            builder.AppendLine();
+            builder.AppendLine("namespace " + script.Namespace);
+            builder.AppendLine("{");
+            AppendSummary(builder, "    ", "在 " + control + " 與 " + setting + " 之間同步值。畫面是唯一的資料來源，內部的設定永遠是畫面的鏡像。");
+            builder.AppendLine("    public class " + script.BinderClassName);
             builder.AppendLine("    {");
-            builder.AppendLine("        private readonly " + script.ControlClassName + " _view;");
-            builder.AppendLine("        private " + script.SettingClassName + " _setting = new " + script.SettingClassName + "();");
+            builder.AppendLine("        private readonly " + control + " _view;");
+            builder.AppendLine("        private readonly " + setting + " _setting = new " + setting + "();");
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 目前持有的設定值。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public " + script.SettingClassName + " Setting");
+            AppendSummary(builder, "        ", "綁定到指定的控制項，並以控制項目前的值作為初始設定。");
+            builder.AppendLine("        public " + script.BinderClassName + "(" + control + " view)");
             builder.AppendLine("        {");
-            builder.AppendLine("            get => _setting;");
-            builder.AppendLine("            set => _setting = value;");
-            builder.AppendLine("        }");
+            builder.AppendLine("            _view = view ?? throw new ArgumentNullException(nameof(view));");
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("            _view." + field.PropertyName + "ValueChanged += On" + field.PropertyName + "ValueChanged;");
+            }
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 綁定到指定的控制項。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public " + script.PresenterClassName + "(" + script.ControlClassName + " view)");
+            builder.AppendLine("            PullFromView();");
+            builder.AppendLine("        }");
+
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine();
+                builder.AppendLine("        private void On" + field.PropertyName + "ValueChanged(object sender, " + ClrTypeOf(field) + " value)");
+                builder.AppendLine("        {");
+                builder.AppendLine("            _setting." + field.PropertyName + " = value;");
+                builder.AppendLine("        }");
+            }
+
+            builder.AppendLine();
+            AppendSummary(builder, "        ", "目前設定的複本。修改取得的複本不會影響畫面；要套用請整個指定回來。\n"
+                + "指定時任一欄位被畫面拒絕，畫面還原成指定前的值並拋出例外。");
+            builder.AppendLine("        public " + setting + " Setting");
             builder.AppendLine("        {");
-            builder.AppendLine("            _view = view;");
-            builder.AppendLine("        }");
+            builder.AppendLine("            get => Copy(_setting);");
+            builder.AppendLine("            set");
+            builder.AppendLine("            {");
+            builder.AppendLine("                if (value == null)");
+            builder.AppendLine("                {");
+            builder.AppendLine("                    throw new ArgumentNullException(nameof(value));");
+            builder.AppendLine("                }");
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 把畫面上的值收進 <see cref=\"Setting\"/>。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public void Pull()");
+            builder.AppendLine("                var previous = Copy(_setting);");
+            builder.AppendLine("                try");
+            builder.AppendLine("                {");
+            builder.AppendLine("                    PushToView(value);");
+            builder.AppendLine("                }");
+            builder.AppendLine("                catch");
+            builder.AppendLine("                {");
+            builder.AppendLine("                    PushToView(previous);");
+            builder.AppendLine("                    throw;");
+            builder.AppendLine("                }");
+            builder.AppendLine("                finally");
+            builder.AppendLine("                {");
+            builder.AppendLine("                    PullFromView();");
+            builder.AppendLine("                }");
+            builder.AppendLine("            }");
+            builder.AppendLine("        }");
+
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine();
+                AppendSummary(builder, "        ", DescriptionOf(field));
+                builder.AppendLine("        public " + ClrTypeOf(field) + " " + field.PropertyName);
+                builder.AppendLine("        {");
+                builder.AppendLine("            get => _setting." + field.PropertyName + ";");
+                builder.AppendLine("            set");
+                builder.AppendLine("            {");
+                builder.AppendLine("                _view." + field.PropertyName + " = value;");
+                builder.AppendLine("                _setting." + field.PropertyName + " = _view." + field.PropertyName + ";");
+                builder.AppendLine("            }");
+                builder.AppendLine("        }");
+            }
+
+            builder.AppendLine();
+            builder.AppendLine("        private void PushToView(" + setting + " setting)");
             builder.AppendLine("        {");
             foreach (var field in script.Fields)
             {
-                builder.AppendLine("            _setting." + field.PropertyName + " = _view.Get" + field.PropertyName + "();");
+                builder.AppendLine("            _view." + field.PropertyName + " = setting." + field.PropertyName + ";");
             }
             builder.AppendLine("        }");
             builder.AppendLine();
-            builder.AppendLine("        /// <summary>");
-            builder.AppendLine("        /// 把 <see cref=\"Setting\"/> 的值寫回畫面。");
-            builder.AppendLine("        /// </summary>");
-            builder.AppendLine("        public void Push()");
+            builder.AppendLine("        private void PullFromView()");
             builder.AppendLine("        {");
             foreach (var field in script.Fields)
             {
-                builder.AppendLine("            _view.Set" + field.PropertyName + "(_setting." + field.PropertyName + ");");
+                builder.AppendLine("            _setting." + field.PropertyName + " = _view." + field.PropertyName + ";");
             }
+            builder.AppendLine("        }");
+            builder.AppendLine();
+            builder.AppendLine("        private static " + setting + " Copy(" + setting + " setting)");
+            builder.AppendLine("        {");
+            builder.AppendLine("            return new " + setting);
+            builder.AppendLine("            {");
+            foreach (var field in script.Fields)
+            {
+                builder.AppendLine("                " + field.PropertyName + " = setting." + field.PropertyName + ",");
+            }
+            builder.AppendLine("            };");
             builder.AppendLine("        }");
             builder.AppendLine("    }");
             builder.AppendLine("}");
@@ -428,7 +611,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 取欄位對應的 CLR 型別名，用於 POCO 屬性與 Set/Get 方法簽章。
+        /// 取欄位對應的 CLR 型別名，用於各產出檔的屬性、事件與方法簽章。
         /// </summary>
         private static string ClrTypeOf(ScriptField field)
         {
@@ -487,7 +670,7 @@ namespace GroupBoxGenerator
         /// </summary>
         private static string ReadFromControl(ScriptField field)
         {
-            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return "(" + field.EnumTypeName + ")" + field.ControlName + ".SelectedItem";
+            if (ScriptKind.Is(field.Kind, ScriptKind.Enum)) return field.ControlName + ".SelectedItem is " + field.EnumTypeName + " v ? v : default(" + field.EnumTypeName + ")";
             if (ScriptKind.Is(field.Kind, ScriptKind.Bool)) return field.ControlName + ".Checked";
             if (ScriptKind.Is(field.Kind, ScriptKind.Int)) return "(int)" + field.ControlName + ".Value";
             if (ScriptKind.Is(field.Kind, ScriptKind.Double)) return "(double)" + field.ControlName + ".Value";

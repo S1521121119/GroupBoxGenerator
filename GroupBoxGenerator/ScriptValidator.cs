@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using System.Windows.Forms;
 
 namespace GroupBoxGenerator
 {
@@ -32,12 +34,93 @@ namespace GroupBoxGenerator
 
             ValidateHeader(script, errors);
             ValidateFields(script, errors);
+            ValidateMemberNames(script, errors);
 
             return errors.Count == 0;
         }
 
+        /// <summary><c>UserControl</c> 的 public／protected 成員名（含繼承），產出的控制項不得與它們撞名。</summary>
+        private static readonly HashSet<string> ControlMemberNames = new HashSet<string>(
+            typeof(UserControl)
+                .GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+                .Where(IsVisibleToDerived)
+                .Select(x => x.Name),
+            StringComparer.Ordinal);
+
+        /// <summary>產出的 Binder 與 POCO 自有或繼承自 <c>object</c> 的成員名；<c>System</c> 則會遮蔽 Designer 裡的命名空間。</summary>
+        private static readonly string[] BinderMemberNames =
+        {
+            "System", "Setting", "PushToView", "PullFromView", "Copy", "_view", "_setting",
+            "Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "ReferenceEquals"
+        };
+
         /// <summary>
-        /// 驗證版本號、namespace 與三個類別名。
+        /// 成員是否看得到（衍生類別會被遮蔽）。private 與 internal 的繼承成員不影響產出的程式碼。
+        /// </summary>
+        private static bool IsVisibleToDerived(MemberInfo member)
+        {
+            switch (member)
+            {
+                case FieldInfo field:
+                    return field.IsPublic || field.IsFamily || field.IsFamilyOrAssembly;
+                case MethodBase method:
+                    return method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly;
+                case PropertyInfo property:
+                    return property.GetAccessors(true).Any(IsVisibleToDerived);
+                case EventInfo info:
+                    return IsVisibleToDerived(info.GetAddMethod(true));
+                case Type type:
+                    return type.IsNestedPublic || type.IsNestedFamily || type.IsNestedFamORAssem;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 檢查產出的成員名：不得與 <c>UserControl</c> 或 Binder 的成員、各類別名撞名，彼此也不得重複。
+        /// </summary>
+        private static void ValidateMemberNames(GenerationScript script, IList<string> errors)
+        {
+            if (script.Fields == null) return;
+
+            var classNames = new[] { script.ControlClassName, script.BinderClassName, script.SettingClassName };
+            var generated = new HashSet<string>(StringComparer.Ordinal);
+            if (script.Layout != null && !string.IsNullOrEmpty(script.Layout.GroupBoxName)) generated.Add(script.Layout.GroupBoxName);
+
+            foreach (var field in script.Fields)
+            {
+                if (field == null || string.IsNullOrEmpty(field.PropertyName)) continue;
+
+                var name = field.PropertyName;
+                var tag = string.Format("field '{0}'", string.IsNullOrEmpty(field.KeyName) ? name : field.KeyName);
+
+                foreach (var member in new[] { name, name + "ValueChanged", "On" + name + "ValueChanged" })
+                {
+                    if (ControlMemberNames.Contains(member))
+                        errors.Add(string.Format("{0}: member '{1}' collides with a UserControl member; change PropertyName", tag, member));
+                }
+
+                if (!ControlMemberNames.Contains(name) && BinderMemberNames.Contains(name, StringComparer.Ordinal))
+                    errors.Add(string.Format("{0}: PropertyName '{1}' collides with a Binder member", tag, name));
+
+                if (classNames.Contains(name, StringComparer.Ordinal))
+                    errors.Add(string.Format("{0}: PropertyName '{1}' is the same as a generated class name", tag, name));
+
+                // 同一個控制項類別裡的所有產出成員名必須彼此不同（例：key「A」與「GetA」）。
+                var members = new[]
+                {
+                    name, "Set" + name, "Get" + name, name + "ValueChanged", "On" + name + "ValueChanged",
+                    field.LabelName, field.ControlName
+                };
+                foreach (var member in members)
+                {
+                    RequireUnique(generated, member, tag + " generated member", errors);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 驗證版本號、namespace 與各類別名。
         /// </summary>
         private static void ValidateHeader(GenerationScript script, IList<string> errors)
         {
@@ -50,7 +133,7 @@ namespace GroupBoxGenerator
             RequireNamespace(script.Namespace, "Namespace", errors);
             RequireIdentifier(script.BaseName, "BaseName", errors);
             RequireIdentifier(script.ControlClassName, "ControlClassName", errors);
-            RequireIdentifier(script.PresenterClassName, "PresenterClassName", errors);
+            RequireIdentifier(script.BinderClassName, "BinderClassName", errors);
             RequireIdentifier(script.SettingClassName, "SettingClassName", errors);
 
             if (script.Layout == null)

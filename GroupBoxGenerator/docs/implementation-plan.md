@@ -28,7 +28,7 @@
                        ▼                                         │
 ini 文字 ──IniAnalyzer──▶ SectionModel ──┐                       │
           （IniCommentFormat）            ├──▶ ScriptBuilder ──▶ GenerationScript ──┬──▶ GroupBoxRenderer ──▶ Preview
-Config 分頁（Namespace／BaseName）───────┘        ▲                                 ├──▶ CodeGenerator    ──▶ 三個 .cs
+Config 分頁（Namespace／BaseName）───────┘        ▲                                 ├──▶ CodeGenerator    ──▶ 四個 .cs
                                                   │                                 └──▶ ClipboardExporter ──▶ 剪貼簿
                                    NamingHelper／LayoutMetrics／KindRules
                                    （產 Script 這一步才用）
@@ -121,8 +121,8 @@ public static Size MeasureGroupBox(int labelWidth, int lastCtrlBottom);
 
 Script 的 POCO，對應規格 4.2 的 JSON。純資料，無 UI 相依。
 
-- `GenerationScript`：`CurrentSchemaVersion = 4`；`SchemaVersion`、`Namespace`、`BaseName`、`SectionName`、`SectionComment`、
-  `ControlClassName`、`PresenterClassName`、`SettingClassName`、`Layout`、`Fields`
+- `GenerationScript`：`CurrentSchemaVersion = 5`；`SchemaVersion`、`Namespace`、`BaseName`、`SectionName`、`SectionComment`、
+  `ControlClassName`、`BinderClassName`、`SettingClassName`、`Layout`、`Fields`
 - `ScriptLayout`：`Pad`、`LabelGap`、`CtrlWidth`、`LabelHeight`、`RowMargin`、`TopMargin`、`ContentTop`、`LabelWidth`、
   `GroupBoxName`、`GroupBoxText`、`GroupBoxWidth`、`GroupBoxHeight`
 - `ScriptField`：`KeyName`、`Kind`、`PropertyName`、`LabelName`、`LabelText`、`ControlName`、`Description`、`Content`、
@@ -148,7 +148,7 @@ Newtonsoft 設定集中一處：`Formatting.Indented`、`NullValueHandling.Inclu
 `Build(SectionModel model, string ns, string baseName, Font labelFont)` → `GenerationScript`。
 唯一同時使用 `NamingHelper` 與 `LayoutMetrics` 的地方。
 
-- 類別名：`{BaseName}Control` / `{BaseName}Presenter` / `{BaseName}`；GroupBox 名 `gbx{Section}`。
+- 類別名：`{BaseName}Control` / `{BaseName}Binder` / `{BaseName}`；GroupBox 名 `gbx{Section}`。
 - 逐 Field 推導 `PropertyName` / `LabelName` / `LabelText`（`key.Name`，空則拆詞）/ `ControlName` / `EnumTypeName` / `Options[].Member`。
 - 無界的 `Min`/`Max`（`±Infinity`）寫 `null`；Double 依 `Content` 的字面值算 `DecimalPlaces`。
 - 排版：先量 `LabelWidth`（只量可見列）與 `ContentTop`，再逐列往下堆 `ControlBounds`（自然高度）與 `LabelBounds`（對齊中線），
@@ -174,18 +174,18 @@ Newtonsoft 設定集中一處：`Formatting.Indented`、`NullValueHandling.Inclu
 
 ### `CodeGenerator.cs`
 
-只讀 Script，輸出三個檔的字串。
+只讀 Script，輸出四個檔的字串。
 
-- `ControlFileName` / `DesignerFileName` / `PresenterFileName`。
-- `GenerateControl`：UserControl，逐 Field 一組 `Set{PropertyName}` / `Get{PropertyName}`（`InvokeRequired` + `Action` + 局部變數），
-  建構子建 Presenter 並公開 `Presenter` 屬性。
+- `ControlFileName` / `DesignerFileName` / `SettingFileName` / `BinderFileName`。
+- `GenerateControl`：UserControl，逐 Field 一個公開屬性、`{PropertyName}ValueChanged` 事件與 private `Set`／`Get`（`InvokeRequired` + `Action` + 局部變數）、寫入前檢查、控制項事件處理常式。
 - `GenerateDesigner`：座標直接輸出 `*Bounds`；GroupBox `Dock = Fill`、`Location = (0,0)`、`Padding = 0`；`UserControl.Size` = GroupBox 尺寸。
   輸入控制項區段開頭輸出 `Anchor`（VS 慣例的位置，整段在 `SuspendLayout` 內）。
   `Label.AutoSize = false` 不輸出（那是預設值，設計工具存檔時會洗掉）。
-  `Visible = false` 時輸出 `Label.Visible = false` 與控制項 `Visible = false`（區段最後）；`ReadOnly = true` 時輸出控制項 `Enabled = false`（`Location` 之前）。
-- `GeneratePresenter`：enum（成員取 `Options[].Member`）+ POCO + Presenter（`Pull`／`Push`）同檔。
+  `Visible = false` 時輸出 `Label.Visible = false` 與控制項 `Visible = false`（區段、事件掛載之前）；`ReadOnly = true` 時輸出控制項 `Enabled = false`（`Location` 之前）。
+- `GenerateSetting`：enum（成員取 `Options[].Member`）+ POCO。
+- `GenerateBinder`：訂閱事件、`Setting` 複本／失敗還原、逐欄屬性。
   Double 的 NumericUpDown 要顯式轉換：`nudX.Value = (decimal)value`、`(double)nudX.Value`。
-- `GenerateControl` / `GeneratePresenter` 不看 `Visible`／`ReadOnly`：隱藏或唯讀的欄位資料結構照常產生。
+- `GenerateControl` / `GenerateSetting` / `GenerateBinder` 不看 `Visible`／`ReadOnly`：隱藏或唯讀的欄位資料結構照常產生。
 
 ### `ClipboardExporter.cs`
 
@@ -267,7 +267,7 @@ Vista 風格的選資料夾對話框：`IFileOpenDialog` + `FOS_PICKFOLDERS | FO
 **Script／Export／Copy**
 
 - `SetScript`：同步 `txtScript`、`tsmiSaveScript.Enabled`、`UpdateCommandState`。`RenderPreview`：清空 `pnlPreview` 後依 Script 重畫。
-- `BtnExport_Click`：Script 驗證 → `ConfirmExport`（列出三檔與內容）→ `FolderSelectDialog` → `ConfirmOverwrite` → 寫三檔（UTF-8 含 BOM）。
+- `BtnExport_Click`：Script 驗證 → `ConfirmExport`（列出四檔與內容）→ `FolderSelectDialog` → `ConfirmOverwrite` → 寫四檔（UTF-8 含 BOM）。
 - `BtnCopy_Click`：`ClipboardExporter.CopyToClipboard`，成功後 `ttCopied` 氣泡提示。
 - `TsmiLoadScript_Click` / `TsmiSaveScript_Click`：`ScriptSerializer.Load` → `ScriptValidator.Validate` → `SetScript` + `RenderPreview`；存檔預設 `{BaseName}.gbscript.json`。
 
@@ -343,7 +343,7 @@ timeout=3000
 | 25 | 切到 Config ▸ Script 子分頁 | 完整 JSON、5 個 Field、每個都有 `*Bounds`；`type` 的 `Options` 是 `Value`/`Member` 成對；非 Enum 的 `Options` 是 `null` |
 | 26 | hover Preview 上的 `Type` 標籤／`Recent Version` 標籤 | 前者兩行 tooltip（Key Name + Description），後者只有一行 |
 | 27 | 按 Copy | 氣泡提示「已複製」；Log 一筆 |
-| 28 | 按 Export | 先跳確認視窗，列出三個檔名、`enum GeneralType`、Namespace、欄位數；按「確定」→ 選目錄 → 產出三檔 |
+| 28 | 按 Export | 先跳確認視窗，列出四個檔名、`enum GENERAL_TYPE`、Namespace、欄位數；按「確定」→ 選目錄 → 產出四檔 |
 | 29 | 再按一次 Export 選同目錄 | 確認視窗之後跳覆寫確認 |
 | 30 | Export 確認視窗按「取消」 | 不開選目錄對話框，Log `Export cancelled` |
 | 31 | ini 改成沒有任何 Section 的文字再按 Analysis | `txtTextContent` 轉 `LightPink`、Log `Analysis aborted`；Script、Preview 清空，Save Script 置灰，tbAnalysisResult 停用 |
@@ -354,14 +354,14 @@ timeout=3000
 |---|---|---|
 | S1 | File ▸ Save Script | 產出 `General.gbscript.json`，用編輯器打開可讀 |
 | S2 | 關掉程式重開，直接 File ▸ Load Script 選 S1 的檔 | 載入成功、`txtScript` 有內容、Preview 畫得出來、tbAnalysisResult 可用；完全沒按過 Analysis |
-| S3 | 承 S2 直接按 Export | 正常產出三檔，內容與 S1 那份相同 |
+| S3 | 承 S2 直接按 Export | 正常產出四檔，內容與 S1 那份相同 |
 | S4 | 外部把 `LabelText` 從 `Type` 改成 `Connection Mode`，Load | Preview 的標籤變了；產出的 Designer 也是新文字 |
-| S5 | 外部把 `ControlName` 從 `cmbType` 改成 `cmbConnMode`，Load 後 Export | 產出的 Designer 與 Set/Get 方法都用新名字，可編譯 |
+| S5 | 外部把 `ControlName` 從 `cmbType` 改成 `cmbConnMode`，Load 後 Export | 產出的 Designer 與控制項程式碼都用新名字，可編譯 |
 | S6 | 外部把 `Layout.CtrlWidth` 與所有 `ControlBounds.Width` 改成 240，Load | Preview 變寬；產出的 Designer 也變寬 |
 | S7 | 外部把 `Options[0].Member` 從 `Mock` 改成 `MockMode`，Load 後 Export | enum 成員是 `MockMode`，Preview 下拉仍顯示 `mock` |
 | S8 | 外部把兩個 Field 的 `ControlName` 改成相同，Load | 擋下、Log ERROR 指出重名、保留原本的 Script |
 | S9 | 外部把 `PropertyName` 改成 `1abc`，Load | 擋下、Log ERROR 指出非法識別字 |
-| S10 | 外部把 `SchemaVersion` 改成 4 以外的數字，Load | 擋下、Log ERROR |
+| S10 | 外部把 `SchemaVersion` 改成 5 以外的數字，Load | 擋下、Log ERROR |
 | S11 | 外部把 JSON 弄壞（少一個 `}`），Load | 擋下、Log ERROR 帶解析訊息、不當掉 |
 | S12 | Load 一份與 Config 分頁不同的 Script 後按 Export | 照 Script 產碼，不出現任何不一致警告 |
 | S13 | 啟動後尚無 Script 時打開 File 選單 | `Save Script` 置灰 |
@@ -369,12 +369,12 @@ timeout=3000
 
 ### 產出物回檢
 
-把產出的三個檔加進空白 WinForms 測試專案，確認：
+把產出的四個檔加進空白 WinForms 測試專案，確認：
 
 - 可編譯，零警告
 - Visual Studio 設計工具能開啟 `GeneralControl` 並正常顯示版面，且與 Preview 一致
-- `ctrl.Presenter.Pull()` 後 `ctrl.Presenter.Setting` 取得的值正確；`Push` → `Pull` 不遺失值（含隱藏與唯讀的欄位）
-- 從背景執行緒呼叫 `ctrl.SetType(...)` 不會擲 `InvalidOperationException`
+- `new GeneralBinder(ctrl).Setting` 取得的值正確；指定回 `Setting` 後再讀不遺失值（含隱藏與唯讀的欄位）
+- 從背景執行緒設定 `ctrl.Type` 不會擲 `InvalidOperationException`
 - Visible = False 的欄位在 Designer 中 Label 與控制項皆為 `Visible = false`；ReadOnly = True 的欄位控制項為 `Enabled = false`
 
 ### Copy 貼上

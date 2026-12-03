@@ -12,7 +12,7 @@ namespace GroupBoxGenerator
     public class GenerationScript
     {
         /// <summary>目前唯一支援的結構版本。</summary>
-        public const int CurrentSchemaVersion = 4;
+        public const int CurrentSchemaVersion = 5;
 
         /// <summary>腳本結構版本。與 <see cref="CurrentSchemaVersion"/> 不符時載入會被擋下。</summary>
         public int SchemaVersion { get; set; }
@@ -32,8 +32,8 @@ namespace GroupBoxGenerator
         /// <summary>產出的 UserControl 類別名。改這裡就等於改產出的類別名。</summary>
         public string ControlClassName { get; set; }
 
-        /// <summary>產出的 Presenter 類別名。</summary>
-        public string PresenterClassName { get; set; }
+        /// <summary>產出的 Binder 類別名。</summary>
+        public string BinderClassName { get; set; }
 
         /// <summary>產出的 POCO 類別名。</summary>
         public string SettingClassName { get; set; }
@@ -155,7 +155,7 @@ namespace GroupBoxGenerator
     }
 
     /// <summary>
-    /// 單一欄位。對應畫面上一列，也對應產出程式碼的一組 Set/Get 方法與一個 POCO 屬性。
+    /// 單一欄位。對應畫面上一列，也對應產出程式碼的一個控制項屬性、一個事件與一個 POCO 屬性。
     /// </summary>
     public class ScriptField
     {
@@ -165,7 +165,7 @@ namespace GroupBoxGenerator
         /// <summary>型別種類，字串形式：<c>Text</c> / <c>Int</c> / <c>Double</c> / <c>Bool</c> / <c>Enum</c>。</summary>
         public string Kind { get; set; }
 
-        /// <summary>POCO 屬性名，也用來組 <c>Set{PropertyName}</c> 與 <c>Get{PropertyName}</c>。</summary>
+        /// <summary>屬性名（控制項、Binder 與 POCO 共用），也用來組 <c>{PropertyName}ValueChanged</c> 等成員名。</summary>
         public string PropertyName { get; set; }
 
         /// <summary>Label 的欄位名。</summary>
@@ -215,7 +215,7 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 是否畫出 Label 與輸入控制項。為 <c>false</c> 時 Preview 不畫，產出的 Designer 兩者都設 <c>Visible = false</c>。
         /// <para>
-        /// 只管畫面：POCO 屬性、Set/Get 方法與 Pull/Push 照樣產生，值仍然進得去、讀得出來。
+        /// 只管畫面：POCO 屬性、控制項屬性與 Binder 的同步照樣產生，值仍然進得去、讀得出來。
         /// 排版在產 Script 時就已跳過隱藏列（不佔位），所以這裡的座標只是佔個合法值。
         /// </para>
         /// </summary>

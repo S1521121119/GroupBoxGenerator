@@ -21,13 +21,14 @@ GroupBox 內每個設定值占一列：**左邊右對齊的 Label + 右邊固定
 +-----------------------------+
 ```
 
-每個區段產出 **3 個檔案**：
+每個區段產出 **4 個檔案**：
 
 | 檔案 | 內容 |
 |---|---|
-| `{Base}Control.cs` | `UserControl` 本體，每個欄位一組執行緒安全的 `Set…` / `Get…` 方法 |
+| `{Base}Control.cs` | `UserControl` 本體，每個欄位一個執行緒安全的公開屬性與一個 `…ValueChanged` 事件 |
 | `{Base}Control.Designer.cs` | `InitializeComponent()`，所有座標都是**寫死的整數** |
-| `{Base}Presenter.cs` | 各 enum 型別、POCO（`{Base}`）、Presenter（`Pull` / `Push`） |
+| `{Base}.cs` | 各 enum 型別與 POCO（`{Base}`） |
+| `{Base}Binder.cs` | Binder：讓 POCO 保持為畫面的鏡像 |
 
 ---
 
@@ -79,18 +80,21 @@ GroupBox 內每個設定值占一列：**左邊右對齊的 Label + 右邊固定
 | LabelText | 詞以空白相接；若有人工指定的顯示名稱則優先使用 | `Last Mac Address` |
 | Label 欄位名 | `lbl` + Identifier | `lblLastMacAddress` |
 | 控制項欄位名 | 型別前綴 + Identifier | `txtLastMacAddress` |
-| POCO 屬性名 | Identifier | `LastMacAddress` |
-| 方法名 | `Set{Identifier}` / `Get{Identifier}` | `SetLastMacAddress` |
+| 屬性名（控制項／Binder／POCO 共用） | Identifier | `LastMacAddress` |
+| 事件名 | `{Identifier}ValueChanged` | `LastMacAddressValueChanged` |
+| private 方法名 | `Set{Identifier}` / `Get{Identifier}` | `SetLastMacAddress` |
+| 控制項事件處理常式 | 控制項欄位名首字大寫 + `_` + WinForms 事件名 | `TxtLastMacAddress_TextChanged` |
 | GroupBox 欄位名 | `gbx` + PascalCase(Section) | `gbxGeneral` |
 | GroupBox.Text | Section 原名 | `General` |
 | UserControl 類別 | `{Base}Control` | `GeneralControl` |
 | POCO 類別 | `{Base}` | `General` |
-| Presenter 類別 | `{Base}Presenter` | `GeneralPresenter` |
-| enum 型別 | `{Base}{Identifier}` | `GeneralType`（Key=`type`） |
+| Binder 類別 | `{Base}Binder` | `GeneralBinder` |
+| enum 型別 | `{BASE}_{KEY}`（UPPER_SNAKE，依 2.1 切詞） | `GENERAL_TYPE`（Key=`type`） |
 | enum 成員 | 候選值做 Identifier 轉換 | `mock` → `Mock` |
 
 `{Base}` 預設 = PascalCase(Section)。
-私有欄位一律 `_camelCase`（`_presenter`、`_view`、`_setting`）。
+私有欄位一律 `_camelCase`（`_view`、`_setting`）。
+屬性名、事件名不得與 `UserControl` 的 public／protected 成員、Binder 的成員（`Setting` 等）、產出的類別名或彼此撞名；`System` 也不可用。
 **不使用** `label1`、`textBox1`、`groupBox1` 這類預設名。
 
 ---
@@ -228,7 +232,8 @@ GroupBox 內從 0 起算，**依列順序 Label、控制項交替遞增**：第 
 1. 建立 GroupBox，再依列順序建立每列的 Label 與控制項。
 2. `gbx….SuspendLayout()` → 每個 NumericUpDown `BeginInit()` → `this.SuspendLayout()`。
 3. GroupBox 區段：依列順序 `Controls.Add(label)`、`Controls.Add(control)`，再寫 GroupBox 屬性。
-4. 每列 Label 區段、控制項區段（屬性順序照下方範例；`Anchor` 一律放在控制項區段最前面）。
+4. 每列 Label 區段、控制項區段（屬性順序照下方範例；`Anchor` 一律放在控制項區段最前面，事件掛載放在最後）。
+   事件依型別：Text→`TextChanged`、Int／Double→`ValueChanged`、Bool→`CheckedChanged`、Enum→`SelectedIndexChanged`。
 5. UserControl 區段 → `gbx….ResumeLayout(false)` → `gbx….PerformLayout()` → 每個 NumericUpDown `EndInit()` → `this.ResumeLayout(false)`。
 6. 欄位宣告全部 `private`，**不改 internal**。
 
@@ -320,6 +325,7 @@ namespace CustomSetting
             this.txtLastMacAddress.Size = new System.Drawing.Size(160, 22);
             this.txtLastMacAddress.TabIndex = 1;
             this.txtLastMacAddress.Text = "C0:18:50:91:34:73";
+            this.txtLastMacAddress.TextChanged += new System.EventHandler(this.TxtLastMacAddress_TextChanged);
             // 
             // lblType
             // 
@@ -337,14 +343,15 @@ namespace CustomSetting
             this.cmbType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmbType.FormattingEnabled = true;
             this.cmbType.Items.AddRange(new object[] {
-            GeneralType.Mock,
-            GeneralType.Real,
-            GeneralType.Sim});
+            GENERAL_TYPE.Mock,
+            GENERAL_TYPE.Real,
+            GENERAL_TYPE.Sim});
             this.cmbType.Location = new System.Drawing.Point(127, 46);
             this.cmbType.Name = "cmbType";
             this.cmbType.Size = new System.Drawing.Size(160, 20);
             this.cmbType.TabIndex = 3;
             this.cmbType.SelectedIndex = 0;
+            this.cmbType.SelectedIndexChanged += new System.EventHandler(this.CmbType_SelectedIndexChanged);
             // 
             // lblHostCallLogLevel
             // 
@@ -366,6 +373,7 @@ namespace CustomSetting
             this.nudHostCallLogLevel.Size = new System.Drawing.Size(160, 22);
             this.nudHostCallLogLevel.TabIndex = 5;
             this.nudHostCallLogLevel.Value = new decimal(new int[] {0, 0, 0, 0});
+            this.nudHostCallLogLevel.ValueChanged += new System.EventHandler(this.NudHostCallLogLevel_ValueChanged);
             // 
             // lblVoltagePAMin
             // 
@@ -389,6 +397,7 @@ namespace CustomSetting
             this.nudVoltagePAMin.Size = new System.Drawing.Size(160, 22);
             this.nudVoltagePAMin.TabIndex = 7;
             this.nudVoltagePAMin.Value = new decimal(new int[] {314, 0, 0, 131072});
+            this.nudVoltagePAMin.ValueChanged += new System.EventHandler(this.NudVoltagePAMin_ValueChanged);
             // 
             // lblEnableTrace
             // 
@@ -412,6 +421,7 @@ namespace CustomSetting
             this.chkEnableTrace.TabIndex = 9;
             this.chkEnableTrace.Text = "";
             this.chkEnableTrace.UseVisualStyleBackColor = true;
+            this.chkEnableTrace.CheckedChanged += new System.EventHandler(this.ChkEnableTrace_CheckedChanged);
             // 
             // GeneralControl
             // 
@@ -444,7 +454,7 @@ namespace CustomSetting
 }
 ```
 
-> 若某列 `Visible = false`，在該 Label 與控制項區段最後各加 `.Visible = false;`；
+> 若某列 `Visible = false`，在該 Label 區段最後、控制項區段的事件掛載之前各加 `.Visible = false;`；
 > 若 `ReadOnly = true`，在控制項區段 `Location` 之前加 `.Enabled = false;`。
 
 ---
@@ -452,17 +462,21 @@ namespace CustomSetting
 ## Step 7：寫 `{Base}Control.cs`
 
 規則：
-- **不產生強型別 property**，對外只有逐欄位的 `Set…` / `Get…` 方法，加上公開的 `Presenter`。
-- 每個方法都用 `InvokeRequired` + `Invoke(new Action(...))` **遞迴自呼叫**的固定結構。
-- Get 方法一律用區域變數 `result` 捱回，**不用 `Func<T>`**。
+- 控制項**不認識 Binder**。對外只有逐欄位的公開屬性與 `{Identifier}ValueChanged` 事件（`EventHandler<T>`）。
+- 成員順序：事件 → 屬性 → 建構子（只有 `InitializeComponent()`）→ 逐欄位 private `Set…` / `Get…` → `protected virtual On…ValueChanged` → 控制項事件處理常式。
+- 每個 `Set…` / `Get…` 都用 `InvokeRequired` + `Invoke(new Action(...))` **遞迴自呼叫**的固定結構；Get 一律用區域變數 `result` 捱回，**不用 `Func<T>`**。
+- 控制項接不住的值在寫入前拋 `ArgumentOutOfRangeException`：Int 超出 `Minimum`／`Maximum`；Double 為 NaN 或超出範圍；Enum 未定義（`System.Enum.IsDefined`）。
+- 方法與 `UserControl` 繼承成員同簽章時加 `new`（例：`private new GENERAL_TYPE GetType()`）。
 
-| Kind | Update 內的賦值 | Get 內的讀值 |
+| Kind | Set 內的賦值 | Get 內的讀值 |
 |---|---|---|
 | Text | `txtX.Text = value` | `txtX.Text` |
 | Int | `nudX.Value = value` | `(int)nudX.Value` |
 | Double | `nudX.Value = (decimal)value` | `(double)nudX.Value` |
 | Bool | `chkX.Checked = value` | `chkX.Checked` |
-| Enum | `cmbX.SelectedItem = value` | `(EnumType)cmbX.SelectedItem` |
+| Enum | `cmbX.SelectedItem = value` | `cmbX.SelectedItem is T v ? v : default(T)` |
+
+下例只列兩個欄位（`lastMacAddress`、`type`），其餘欄位依同一結構、順序同列順序：
 
 ```csharp
 using System;
@@ -475,26 +489,71 @@ namespace CustomSetting
     /// </summary>
     public partial class GeneralControl : UserControl
     {
-        private readonly GeneralPresenter _presenter;
-
         /// <summary>
-        /// 這個控制項專屬的 Presenter，供宿主整組存取設定值。
+        /// lastMacAddress 的值變更時觸發。
         /// </summary>
-        public GeneralPresenter Presenter => _presenter;
+        public event EventHandler<string> LastMacAddressValueChanged;
 
         /// <summary>
-        /// 建立控制項並掛上 Presenter。
+        /// type 的值變更時觸發。
+        /// </summary>
+        public event EventHandler<GENERAL_TYPE> TypeValueChanged;
+
+        /// <summary>
+        /// <para>lastMacAddress</para>
+        /// <para>可從任意執行緒存取。</para>
+        /// </summary>
+        public string LastMacAddress
+        {
+            get => GetLastMacAddress();
+            set => SetLastMacAddress(value);
+        }
+
+        /// <summary>
+        /// <para>type</para>
+        /// <para>可從任意執行緒存取。</para>
+        /// </summary>
+        public GENERAL_TYPE Type
+        {
+            get => GetType();
+            set => SetType(value);
+        }
+
+        /// <summary>
+        /// 建立控制項。
         /// </summary>
         public GeneralControl()
         {
             InitializeComponent();
-            _presenter = new GeneralPresenter(this);
         }
 
-        /// <summary>
-        /// 寫入 type 的值。可從任意執行緒呼叫。
-        /// </summary>
-        public void SetType(GeneralType value)
+        private void SetLastMacAddress(string value)
+        {
+            if (txtLastMacAddress.InvokeRequired)
+            {
+                txtLastMacAddress.Invoke(new Action(() => SetLastMacAddress(value)));
+            }
+            else
+            {
+                txtLastMacAddress.Text = value;
+            }
+        }
+
+        private string GetLastMacAddress()
+        {
+            var result = default(string);
+            if (txtLastMacAddress.InvokeRequired)
+            {
+                txtLastMacAddress.Invoke(new Action(() => result = GetLastMacAddress()));
+            }
+            else
+            {
+                result = txtLastMacAddress.Text;
+            }
+            return result;
+        }
+
+        private void SetType(GENERAL_TYPE value)
         {
             if (cmbType.InvokeRequired)
             {
@@ -502,37 +561,69 @@ namespace CustomSetting
             }
             else
             {
+                if (!System.Enum.IsDefined(typeof(GENERAL_TYPE), value))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "Type must be a defined GENERAL_TYPE value.");
+                }
+
                 cmbType.SelectedItem = value;
             }
         }
 
-        /// <summary>
-        /// 讀出 type 目前的值。可從任意執行緒呼叫。
-        /// </summary>
-        public new GeneralType GetType()
+        private new GENERAL_TYPE GetType()
         {
-            var result = default(GeneralType);
+            var result = default(GENERAL_TYPE);
             if (cmbType.InvokeRequired)
             {
                 cmbType.Invoke(new Action(() => result = GetType()));
             }
             else
             {
-                result = (GeneralType)cmbType.SelectedItem;
+                result = cmbType.SelectedItem is GENERAL_TYPE v ? v : default(GENERAL_TYPE);
             }
             return result;
         }
 
-        // …其餘欄位依同一結構，每個欄位一組 Update / Get，順序同列順序…
+        /// <summary>
+        /// 觸發 LastMacAddressValueChanged。
+        /// </summary>
+        protected virtual void OnLastMacAddressValueChanged(string e)
+        {
+            LastMacAddressValueChanged?.Invoke(this, e);
+        }
+
+        /// <summary>
+        /// 觸發 TypeValueChanged。
+        /// </summary>
+        protected virtual void OnTypeValueChanged(GENERAL_TYPE e)
+        {
+            TypeValueChanged?.Invoke(this, e);
+        }
+
+        private void TxtLastMacAddress_TextChanged(object sender, EventArgs e)
+        {
+            OnLastMacAddressValueChanged(txtLastMacAddress.Text);
+        }
+
+        private void CmbType_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (cmbType.SelectedItem is GENERAL_TYPE value)
+            {
+                OnTypeValueChanged(value);
+            }
+        }
     }
 }
 ```
 
 ---
 
-## Step 8：寫 `{Base}Presenter.cs`
+## Step 8：寫 `{Base}.cs` 與 `{Base}Binder.cs`
 
-同一檔依序放：**各 enum 型別 → POCO → Presenter**。
+- `{Base}.cs` 依序放：**各 enum 型別 → POCO**。POCO 與 enum 的 summary 取完整 Description／Section 註解（`<summary>` 與 `</summary>` 各占一行；多行時每行包一組 `<para>`），空白時改用 KeyName。
+- `{Base}Binder.cs`：建構時訂閱所有事件並從畫面讀一次；`Setting` 取得的是複本，指定時推到畫面、任一欄位被拒絕就還原並拋出；逐欄屬性寫畫面後讀回。
+
+### `{Base}.cs`：enum 與 POCO
 
 ```csharp
 namespace CustomSetting
@@ -540,7 +631,7 @@ namespace CustomSetting
     /// <summary>
     /// type 的候選值。
     /// </summary>
-    public enum GeneralType
+    public enum GENERAL_TYPE
     {
         /// <summary>
         /// ini 值 mock。
@@ -559,66 +650,136 @@ namespace CustomSetting
     }
 
     /// <summary>
-    /// General 的設定值（Section 有註解時改用 Section 註解）。
+    /// General 的設定值。
     /// </summary>
     public class General
     {
         /// <summary>
-        /// 上次連線的網卡位址
+        /// lastMacAddress
         /// </summary>
         public string LastMacAddress { get; set; }
 
         /// <summary>
-        /// 連線型態 預設 mock
+        /// type
         /// </summary>
-        public GeneralType Type { get; set; }
-
-        // …每個欄位一個屬性；summary 取完整 Description（<summary> 與 </summary> 各占一行；多行時每行包一組 <para>），空白時改用 KeyName…
+        public GENERAL_TYPE Type { get; set; }
     }
+}
+```
 
+### `{Base}Binder.cs`
+
+```csharp
+using System;
+
+namespace CustomSetting
+{
     /// <summary>
-    /// 在 GeneralControl 與 General 之間搬值。
+    /// 在 GeneralControl 與 General 之間同步值。畫面是唯一的資料來源，內部的設定永遠是畫面的鏡像。
     /// </summary>
-    public class GeneralPresenter
+    public class GeneralBinder
     {
         private readonly GeneralControl _view;
-        private General _setting = new General();
+        private readonly General _setting = new General();
 
         /// <summary>
-        /// 目前持有的設定值。
+        /// 綁定到指定的控制項，並以控制項目前的值作為初始設定。
+        /// </summary>
+        public GeneralBinder(GeneralControl view)
+        {
+            _view = view ?? throw new ArgumentNullException(nameof(view));
+            _view.LastMacAddressValueChanged += OnLastMacAddressValueChanged;
+            _view.TypeValueChanged += OnTypeValueChanged;
+
+            PullFromView();
+        }
+
+        private void OnLastMacAddressValueChanged(object sender, string value)
+        {
+            _setting.LastMacAddress = value;
+        }
+
+        private void OnTypeValueChanged(object sender, GENERAL_TYPE value)
+        {
+            _setting.Type = value;
+        }
+
+        /// <summary>
+        /// <para>目前設定的複本。修改取得的複本不會影響畫面；要套用請整個指定回來。</para>
+        /// <para>指定時任一欄位被畫面拒絕，畫面還原成指定前的值並拋出例外。</para>
         /// </summary>
         public General Setting
         {
-            get => _setting;
-            set => _setting = value;
+            get => Copy(_setting);
+            set
+            {
+                if (value == null)
+                {
+                    throw new ArgumentNullException(nameof(value));
+                }
+
+                var previous = Copy(_setting);
+                try
+                {
+                    PushToView(value);
+                }
+                catch
+                {
+                    PushToView(previous);
+                    throw;
+                }
+                finally
+                {
+                    PullFromView();
+                }
+            }
         }
 
         /// <summary>
-        /// 綁定到指定的控制項。
+        /// lastMacAddress
         /// </summary>
-        public GeneralPresenter(GeneralControl view)
+        public string LastMacAddress
         {
-            _view = view;
+            get => _setting.LastMacAddress;
+            set
+            {
+                _view.LastMacAddress = value;
+                _setting.LastMacAddress = _view.LastMacAddress;
+            }
         }
 
         /// <summary>
-        /// 把畫面上的值收進 <see cref="Setting"/>。
+        /// type
         /// </summary>
-        public void Pull()
+        public GENERAL_TYPE Type
         {
-            _setting.LastMacAddress = _view.GetLastMacAddress();
-            _setting.Type = _view.GetType();
-            // …
+            get => _setting.Type;
+            set
+            {
+                _view.Type = value;
+                _setting.Type = _view.Type;
+            }
         }
 
-        /// <summary>
-        /// 把 <see cref="Setting"/> 的值寫回畫面。
-        /// </summary>
-        public void Push()
+        private void PushToView(General setting)
         {
-            _view.SetLastMacAddress(_setting.LastMacAddress);
-            _view.SetType(_setting.Type);
-            // …
+            _view.LastMacAddress = setting.LastMacAddress;
+            _view.Type = setting.Type;
+        }
+
+        private void PullFromView()
+        {
+            _setting.LastMacAddress = _view.LastMacAddress;
+            _setting.Type = _view.Type;
+        }
+
+        private static General Copy(General setting)
+        {
+            return new General
+            {
+                LastMacAddress = setting.LastMacAddress,
+                Type = setting.Type,
+            };
         }
     }
 }
@@ -629,9 +790,12 @@ namespace CustomSetting
 宿主用法：
 
 ```csharp
-ctrl.SetType(GeneralType.Real);   // 單一欄位
-ctrl.Presenter.Pull();                    // 整組收值
-var setting = ctrl.Presenter.Setting;
+ctrl.Type = GENERAL_TYPE.Real;            // 單獨使用控制項
+
+var binder = new GeneralBinder(ctrl);
+var setting = binder.Setting;             // 整組取值（複本）
+setting.Type = GENERAL_TYPE.Sim;
+binder.Setting = setting;                 // 整組套用
 ```
 
 ---
@@ -657,10 +821,11 @@ Description 為空時只留第一行。
 - [ ] 第一列控制項 Y = ContentTop + 3（預設 18）；之後每列 Y = 上一列 Y + 上一列高度 + 6。
 - [ ] Label 與同列控制項垂直置中（Label.Y = ctrlY + h/2 − 13）。
 - [ ] GroupBox 寬 = CtrlLeft + 170；高 = 最後一個可見列底端 + 10。
-- [ ] 隱藏列不佔位、也不計入 LabelWidth，但控制項與方法照樣存在。
+- [ ] 隱藏列不佔位、也不計入 LabelWidth，但控制項、屬性與事件照樣存在。
 - [ ] CheckBox `AutoSize = false`、`Text = ""`。
 - [ ] ComboBox 為 `DropDownList`，`Items` 放的是 enum 值。
 - [ ] NumericUpDown 無界不用 `decimal.MinValue/MaxValue`；`Value` 在範圍內；Double 有 `DecimalPlaces` 與對應 `Increment`。
 - [ ] TabIndex 依列順序 Label、控制項交替遞增。
 - [ ] 命名全部用前綴 + PascalCase，沒有 `label1` 之類的預設名；私有欄位 `_camelCase`。
-- [ ] UI 讀寫一律經過 `Set…` / `Get…` 的 `InvokeRequired` 結構，Get 用區域變數捱回。
+- [ ] UI 讀寫一律經過 private `Set…` / `Get…` 的 `InvokeRequired` 結構，Get 用區域變數捱回。
+- [ ] 控制項不引用 Binder；每個欄位有屬性、事件、`On…ValueChanged` 與 Designer 的事件掛載。

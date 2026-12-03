@@ -1147,7 +1147,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 只讀當下 Script 產出三個 .cs 檔。不讀屬性表、不讀 ini。
+        /// 只讀當下 Script 產出四個 .cs 檔。不讀屬性表、不讀 ini。
         /// 選資料夾前先用 <see cref="ConfirmExport"/> 列出會輸出哪些檔案。
         /// </summary>
         private void BtnExport_Click(object sender, EventArgs e)
@@ -1185,7 +1185,8 @@ namespace GroupBoxGenerator
                 {
                     { CodeGenerator.ControlFileName(_script), CodeGenerator.GenerateControl(_script) },
                     { CodeGenerator.DesignerFileName(_script), CodeGenerator.GenerateDesigner(_script) },
-                    { CodeGenerator.PresenterFileName(_script), CodeGenerator.GeneratePresenter(_script) }
+                    { CodeGenerator.SettingFileName(_script), CodeGenerator.GenerateSetting(_script) },
+                    { CodeGenerator.BinderFileName(_script), CodeGenerator.GenerateBinder(_script) }
                 };
 
                 if (!ConfirmOverwrite(dialog.DirectoryPath, files.Keys))
@@ -1206,30 +1207,31 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 選資料夾前先列出這次會輸出的三個檔案與各自的內容，讓使用者確認。
+        /// 選資料夾前先列出這次會輸出的四個檔案與各自的內容，讓使用者確認。
         /// </summary>
         /// <returns>按「確定」時為 <c>true</c>。</returns>
         private bool ConfirmExport(GenerationScript script)
         {
-            var presenterContent = new List<string>();
+            var settingContent = new List<string>();
             var enumNames = script.Fields
                 .Where(x => ScriptKind.Is(x.Kind, ScriptKind.Enum))
                 .Select(x => x.EnumTypeName)
                 .ToList();
-            if (enumNames.Count > 0) presenterContent.Add("enum " + string.Join(", ", enumNames));
-            presenterContent.Add(script.SettingClassName + "（POCO）");
-            presenterContent.Add(script.PresenterClassName);
+            if (enumNames.Count > 0) settingContent.Add("enum " + string.Join(", ", enumNames));
+            settingContent.Add(script.SettingClassName + "（POCO）");
 
             var lines = new[]
             {
-                "將依目前的 Script 輸出以下 3 個檔案：",
+                "將依目前的 Script 輸出以下 4 個檔案：",
                 string.Empty,
                 "• " + CodeGenerator.ControlFileName(script),
-                "    UserControl " + script.ControlClassName + "（Set/Get 方法）",
+                "    UserControl " + script.ControlClassName + "（屬性與變更事件）",
                 "• " + CodeGenerator.DesignerFileName(script),
                 "    版面配置（InitializeComponent）",
-                "• " + CodeGenerator.PresenterFileName(script),
-                "    " + string.Join("、", presenterContent),
+                "• " + CodeGenerator.SettingFileName(script),
+                "    " + string.Join("、", settingContent),
+                "• " + CodeGenerator.BinderFileName(script),
+                "    " + script.BinderClassName,
                 string.Empty,
                 "Namespace：" + script.Namespace,
                 "欄位數：" + script.Fields.Count + FlagSummary(script),
