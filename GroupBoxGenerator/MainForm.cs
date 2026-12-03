@@ -1067,7 +1067,7 @@ namespace GroupBoxGenerator
         private void SetScript(GenerationScript script)
         {
             _script = script;
-            txtScript.Text = script == null ? string.Empty : ScriptSerializer.ToJson(script);
+            txtScript.Text = script == null ? string.Empty : ScriptSerializer.ToXml(script);
             txtScript.Select(0, 0);
             tsmiSaveScript.Enabled = script != null;
             UpdateCommandState();
