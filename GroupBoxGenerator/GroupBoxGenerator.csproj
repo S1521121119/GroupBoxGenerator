@@ -62,27 +62,21 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="ClipboardExporter.cs" />
-    <Compile Include="CodeGenerator.cs" />
-    <Compile Include="FolderSelectDialog.cs" />
-    <Compile Include="IniCommentFormat.cs" />
-    <Compile Include="IniWriter.cs" />
-    <Compile Include="KindRules.cs" />
-    <Compile Include="DemoControl.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="DemoControl.Designer.cs">
-      <DependentUpon>DemoControl.cs</DependentUpon>
-    </Compile>
-    <Compile Include="GenerationScript.cs" />
-    <Compile Include="GroupBoxRenderer.cs" />
-    <Compile Include="IniAnalyzer.cs" />
-    <Compile Include="LayoutMetrics.cs" />
-    <Compile Include="NamingHelper.cs" />
-    <Compile Include="ScriptBuilder.cs" />
-    <Compile Include="ScriptSerializer.cs" />
-    <Compile Include="ScriptValidator.cs" />
-    <Compile Include="SectionModel.cs" />
+    <Compile Include="Output\ClipboardExporter.cs" />
+    <Compile Include="Output\CodeGenerator.cs" />
+    <Compile Include="Controls\FolderSelectDialog.cs" />
+    <Compile Include="Ini\IniCommentFormat.cs" />
+    <Compile Include="Ini\IniWriter.cs" />
+    <Compile Include="Models\KindRules.cs" />
+    <Compile Include="Models\GenerationScript.cs" />
+    <Compile Include="Output\CustomGroupBoxRenderer.cs" />
+    <Compile Include="Ini\IniAnalyzer.cs" />
+    <Compile Include="Scripting\LayoutMetrics.cs" />
+    <Compile Include="Scripting\NamingHelper.cs" />
+    <Compile Include="Scripting\ScriptBuilder.cs" />
+    <Compile Include="Scripting\ScriptSerializer.cs" />
+    <Compile Include="Scripting\ScriptValidator.cs" />
+    <Compile Include="Models\SectionModel.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -91,9 +85,6 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <EmbeddedResource Include="DemoControl.resx">
-      <DependentUpon>DemoControl.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="MainForm.resx">
       <DependentUpon>MainForm.cs</DependentUpon>
     </EmbeddedResource>

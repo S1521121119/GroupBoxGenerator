@@ -1,10 +1,11 @@
-﻿using System;
+﻿using GroupBoxGenerator.Models;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Output
 {
     /// <summary>
     /// 依 <see cref="GenerationScript"/> 產出四個 .cs 檔的內容。
@@ -626,7 +627,7 @@ namespace GroupBoxGenerator
         /// 繼承自 <c>UserControl</c>（含 <c>object</c>）的無參數 <c>Get…()</c> 方法名，去掉 <c>Get</c> 前綴。
         /// 欄位的 Get 方法與它們同名時必須加 <c>new</c>，否則會出現 CS0108 警告。
         /// </summary>
-        private static readonly string[] InheritedGetters = { "Type", "HashCode", "ContainerControl", "AutoSizeMode", "TopLevel" };
+        private static readonly string[] _inheritedGetters = { "Type", "HashCode", "ContainerControl", "AutoSizeMode", "TopLevel" };
 
         /// <summary>
         /// 欄位的 Set/Get 方法簽章若與 <c>UserControl</c> 繼承來的成員相同，回傳 <c>"new "</c>；否則回傳空字串。
@@ -636,7 +637,7 @@ namespace GroupBoxGenerator
         private static string NewModifier(ScriptField field, string verb)
         {
             if (verb == "Get")
-                return InheritedGetters.Contains(field.PropertyName, StringComparer.Ordinal) ? "new " : string.Empty;
+                return _inheritedGetters.Contains(field.PropertyName, StringComparer.Ordinal) ? "new " : string.Empty;
 
             // Control.SetTopLevel(bool) 是唯一與單一 bool 參數同簽章的繼承 Set 方法。
             return field.PropertyName == "TopLevel" && ScriptKind.Is(field.Kind, ScriptKind.Bool) ? "new " : string.Empty;
@@ -728,11 +729,11 @@ namespace GroupBoxGenerator
         private static decimal BoundOf(double? value, ScriptField field, bool upper)
         {
             var fallback = ScriptKind.Is(field.Kind, ScriptKind.Int)
-                ? (upper ? int.MaxValue : int.MinValue)
-                : (upper ? ScriptDefaults.UnboundedNumeric : -ScriptDefaults.UnboundedNumeric);
+                ? upper ? int.MaxValue : int.MinValue
+                : upper ? ScriptDefaults.UnboundedNumeric : -ScriptDefaults.UnboundedNumeric;
 
             if (!value.HasValue || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return fallback;
-            if (value.Value <= (double)(-ScriptDefaults.UnboundedNumeric)) return -ScriptDefaults.UnboundedNumeric;
+            if (value.Value <= (double)-ScriptDefaults.UnboundedNumeric) return -ScriptDefaults.UnboundedNumeric;
             if (value.Value >= (double)ScriptDefaults.UnboundedNumeric) return ScriptDefaults.UnboundedNumeric;
             return (decimal)value.Value;
         }

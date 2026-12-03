@@ -1,10 +1,11 @@
-﻿using System;
+﻿using GroupBoxGenerator.Models;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Ini
 {
     /// <summary>
     /// ini Key 註解的結構化格式，讀寫兩個方向都在這裡。
@@ -36,18 +37,18 @@ namespace GroupBoxGenerator
     public static class IniCommentFormat
     {
         /// <summary>區塊標頭。續行是「不符合這個樣式」的其餘行。</summary>
-        private static readonly Regex HeaderPattern = new Regex(
+        private static readonly Regex _headerPattern = new Regex(
             @"^(Name|Description|Type|Option|Min|Max|Visible|ReadOnly)\s*:(.*)$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         /// <summary>從 <c>Option:</c> 的值裡抓 <c>{a|b|c}</c>。</summary>
-        private static readonly Regex OptionPattern = new Regex(@"\{([^{}]*)\}", RegexOptions.Compiled);
+        private static readonly Regex _optionPattern = new Regex(@"\{([^{}]*)\}", RegexOptions.Compiled);
 
         /// <summary>行首的 <c>;</c> 前綴，可能有多個。</summary>
-        private static readonly Regex CommentPrefix = new Regex(@"^\s*;+", RegexOptions.Compiled);
+        private static readonly Regex _commentPrefix = new Regex(@"^\s*;+", RegexOptions.Compiled);
 
         /// <summary>Bool 逐值說明的值與輸出順序（<c>false</c> 在前）。</summary>
-        private static readonly string[] BoolValues = { "false", "true" };
+        private static readonly string[] _boolValues = { "false", "true" };
 
         /// <summary>預設值標記，標在逐值說明文字的最前面，如 <c>One : (*)One stop bit.</c>。</summary>
         private const string DefaultMark = "(*)";
@@ -116,9 +117,10 @@ namespace GroupBoxGenerator
         /// <returns>註解行，順序即輸出順序。</returns>
         public static IEnumerable<string> Emit(KeyModel key)
         {
-            var lines = new List<string>();
-
-            lines.Add("; Name: " + (key.Name ?? string.Empty));
+            var lines = new List<string>
+            {
+                "; Name: " + (key.Name ?? string.Empty)
+            };
 
             if (!string.IsNullOrEmpty(key.Description))
             {
@@ -131,7 +133,7 @@ namespace GroupBoxGenerator
             // Bool 不寫 Option，兩個值的說明行直接接在 Type 之後，false 在前；和 Enum 一樣沒有說明也照寫。
             if (key.Kind == ValueKind.Bool)
             {
-                EmitValueLines(BoolValues, key.OptionDescriptions, lines);
+                EmitValueLines(_boolValues, key.OptionDescriptions, lines);
             }
 
             if (KindRules.UsesOptions(key.Kind) && key.Options != null && key.Options.Count > 0)
@@ -173,8 +175,8 @@ namespace GroupBoxGenerator
             }
             else if (key.Kind == ValueKind.Bool)
             {
-                values = BoolValues;
-                current = ScriptValidator.TryParseBool(key.Content, out bool flag) ? (flag ? "true" : "false") : null;
+                values = _boolValues;
+                current = ScriptValidator.TryParseBool(key.Content, out bool flag) ? flag ? "true" : "false" : null;
             }
             else
             {
@@ -223,7 +225,7 @@ namespace GroupBoxGenerator
             foreach (var line in rawComments)
             {
                 if (line == null) continue;
-                result.Add(CommentPrefix.Replace(line, string.Empty).TrimEnd());
+                result.Add(_commentPrefix.Replace(line, string.Empty).TrimEnd());
             }
             return result;
         }
@@ -236,7 +238,7 @@ namespace GroupBoxGenerator
             foreach (var line in lines)
             {
                 if (line.Trim().Length == 0) continue;
-                var match = HeaderPattern.Match(line.Trim());
+                var match = _headerPattern.Match(line.Trim());
                 return match.Success && string.Equals(match.Groups[1].Value, "Name", StringComparison.OrdinalIgnoreCase);
             }
             return false;
@@ -262,7 +264,7 @@ namespace GroupBoxGenerator
             foreach (var line in lines)
             {
                 var text = line.Trim();
-                var match = HeaderPattern.Match(text);
+                var match = _headerPattern.Match(text);
                 if (match.Success && !IsOptionEntry(current, match, line, optionIndent, candidates))
                 {
                     Flush(blocks, current, builder);
@@ -311,7 +313,7 @@ namespace GroupBoxGenerator
         /// <summary>把一行裡 <c>{a|b|c}</c> 的候選值收進集合，供辨識逐項說明使用。</summary>
         private static void CollectCandidates(string text, ICollection<string> candidates)
         {
-            var match = OptionPattern.Match(text);
+            var match = _optionPattern.Match(text);
             if (!match.Success) return;
 
             foreach (var raw in match.Groups[1].Value.Split('|'))
@@ -346,7 +348,7 @@ namespace GroupBoxGenerator
 
             foreach (var line in SplitLines(block))
             {
-                var match = OptionPattern.Match(line);
+                var match = _optionPattern.Match(line);
                 if (match.Success)
                 {
                     foreach (var raw in match.Groups[1].Value.Split('|'))
@@ -378,7 +380,7 @@ namespace GroupBoxGenerator
             foreach (var pair in parsed)
             {
                 var value = pair.Key.ToLowerInvariant();
-                if (Array.IndexOf(BoolValues, value) >= 0) descriptions[value] = pair.Value;
+                if (Array.IndexOf(_boolValues, value) >= 0) descriptions[value] = pair.Value;
             }
             target.OptionDescriptions = descriptions;
         }

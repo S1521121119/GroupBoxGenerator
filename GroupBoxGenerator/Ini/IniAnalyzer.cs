@@ -1,4 +1,6 @@
-﻿using IniParser.Model;
+﻿using GroupBoxGenerator.Models;
+using GroupBoxGenerator.Scripting;
+using IniParser.Model;
 using IniParser.Parser;
 using System;
 using System.Collections.Generic;
@@ -7,7 +9,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Ini
 {
     /// <summary>
     /// 把 ini 文字解析成 <see cref="SectionModel"/>。只取第一個 Section，其餘以警告回報。
@@ -17,7 +19,7 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 抓 Key 註解裡的 <c>{a|b|c}</c> 候選片段。容忍大括號內外的空白與其他文字。
         /// </summary>
-        private static readonly Regex EnumPattern = new Regex(@"\{([^{}]*\|[^{}]*)\}", RegexOptions.Compiled);
+        private static readonly Regex _enumPattern = new Regex(@"\{([^{}]*\|[^{}]*)\}", RegexOptions.Compiled);
 
         /// <summary>
         /// 被視為布林的字面值。
@@ -27,7 +29,7 @@ namespace GroupBoxGenerator
         /// 真的要 Bool 的話在屬性表手動改 Type 即可。
         /// </para>
         /// </summary>
-        private static readonly string[] BoolLiterals = { "true", "false", "yes", "no" };
+        private static readonly string[] _boolLiterals = { "true", "false", "yes", "no" };
 
         /// <summary>
         /// 解析 ini 文字。解析錯誤與被忽略的 Section 都寫進 <paramref name="warnings"/>，不擲例外。
@@ -144,8 +146,7 @@ namespace GroupBoxGenerator
         {
             if (model.Options != null && model.Options.Count > 0) return ValueKind.Enum;
             if (IsBool(model.RawValue)) return ValueKind.Bool;
-
-            if (int.TryParse(model.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer))
+            if (int.TryParse(model.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
                 return ValueKind.Int;
 
             if (double.TryParse(model.RawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double real)
@@ -165,7 +166,7 @@ namespace GroupBoxGenerator
             var result = new List<string>();
             if (string.IsNullOrEmpty(comment)) return result;
 
-            var match = EnumPattern.Match(comment);
+            var match = _enumPattern.Match(comment);
             if (!match.Success) return result;
 
             foreach (var raw in match.Groups[1].Value.Split('|'))
@@ -188,7 +189,7 @@ namespace GroupBoxGenerator
         {
             if (string.IsNullOrEmpty(value)) return false;
             var text = value.Trim();
-            return BoolLiterals.Any(x => string.Equals(x, text, StringComparison.OrdinalIgnoreCase));
+            return _boolLiterals.Any(x => string.Equals(x, text, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

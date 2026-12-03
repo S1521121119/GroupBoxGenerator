@@ -1,4 +1,9 @@
-﻿using System;
+﻿using GroupBoxGenerator.Controls;
+using GroupBoxGenerator.Ini;
+using GroupBoxGenerator.Models;
+using GroupBoxGenerator.Output;
+using GroupBoxGenerator.Scripting;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -911,8 +916,7 @@ namespace GroupBoxGenerator
             if (_suspendEditorEvents) return;
 
             var key = SelectedKey();
-            var selected = cboPropContent.SelectedItem as string;
-            if (key == null || selected == null) return;
+            if (key == null || !(cboPropContent.SelectedItem is string selected)) return;
 
             key.Content = selected;
             RevalidateRows(key);
@@ -1054,7 +1058,7 @@ namespace GroupBoxGenerator
         {
             pnlPreview.Controls.Clear();
             if (_script == null) return;
-            pnlPreview.Controls.Add(GroupBoxRenderer.Build(_script, ttKeyInfo));
+            pnlPreview.Controls.Add(CustomGroupBoxRenderer.Build(_script, ttKeyInfo));
         }
 
         /// <summary>

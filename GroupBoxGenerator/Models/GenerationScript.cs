@@ -1,6 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using GroupBoxGenerator.Output;
+using System.Collections.Generic;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Models
 {
     /// <summary>
     /// 產碼腳本。Config 分頁與 Generator 之間的唯一介面。
@@ -108,7 +109,7 @@ namespace GroupBoxGenerator
     }
 
     /// <summary>
-    /// 已算好的排版數字。<see cref="GroupBoxRenderer"/> 與 <see cref="CodeGenerator"/> 只讀不算。
+    /// 已算好的排版數字。<see cref="CustomGroupBoxRenderer"/> 與 <see cref="CodeGenerator"/> 只讀不算。
     /// </summary>
     public class ScriptLayout
     {

@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Models
 {
     /// <summary>
     /// 值的型別種類。推斷順序為 Enum → Bool → Int → Double → Text。

@@ -21,7 +21,7 @@ using System.Drawing.Design;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Controls
 {
     #region Editor
 

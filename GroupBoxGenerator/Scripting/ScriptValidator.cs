@@ -1,4 +1,6 @@
-﻿using System;
+﻿using GroupBoxGenerator.Models;
+using GroupBoxGenerator.Scripting;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -40,7 +42,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary><c>UserControl</c> 的 public／protected 成員名（含繼承），產出的控制項不得與它們撞名。</summary>
-        private static readonly HashSet<string> ControlMemberNames = new HashSet<string>(
+        private static readonly HashSet<string> _controlMemberNames = new HashSet<string>(
             typeof(UserControl)
                 .GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy)
                 .Where(IsVisibleToDerived)
@@ -48,7 +50,7 @@ namespace GroupBoxGenerator
             StringComparer.Ordinal);
 
         /// <summary>產出的 Binder 與 POCO 自有或繼承自 <c>object</c> 的成員名；<c>System</c> 則會遮蔽 Designer 裡的命名空間。</summary>
-        private static readonly string[] BinderMemberNames =
+        private static readonly string[] _binderMemberNames =
         {
             "System", "Setting", "PushToView", "PullFromView", "Copy", "_view", "_setting",
             "Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "ReferenceEquals"
@@ -63,14 +65,19 @@ namespace GroupBoxGenerator
             {
                 case FieldInfo field:
                     return field.IsPublic || field.IsFamily || field.IsFamilyOrAssembly;
+
                 case MethodBase method:
                     return method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly;
+
                 case PropertyInfo property:
                     return property.GetAccessors(true).Any(IsVisibleToDerived);
+
                 case EventInfo info:
                     return IsVisibleToDerived(info.GetAddMethod(true));
+
                 case Type type:
                     return type.IsNestedPublic || type.IsNestedFamily || type.IsNestedFamORAssem;
+
                 default:
                     return false;
             }
@@ -96,11 +103,11 @@ namespace GroupBoxGenerator
 
                 foreach (var member in new[] { name, name + "ValueChanged", "On" + name + "ValueChanged" })
                 {
-                    if (ControlMemberNames.Contains(member))
+                    if (_controlMemberNames.Contains(member))
                         errors.Add(string.Format("{0}: member '{1}' collides with a UserControl member; change PropertyName", tag, member));
                 }
 
-                if (!ControlMemberNames.Contains(name) && BinderMemberNames.Contains(name, StringComparer.Ordinal))
+                if (!_controlMemberNames.Contains(name) && _binderMemberNames.Contains(name, StringComparer.Ordinal))
                     errors.Add(string.Format("{0}: PropertyName '{1}' collides with a Binder member", tag, name));
 
                 if (classNames.Contains(name, StringComparer.Ordinal))
@@ -296,7 +303,7 @@ namespace GroupBoxGenerator
 
             if (integerOnly)
             {
-                if (!int.TryParse(field.Content, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer))
+                if (!int.TryParse(field.Content, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
                 {
                     errors.Add(string.Format("{0}: Content '{1}' is not a valid int", tag, field.Content ?? string.Empty));
                     return;

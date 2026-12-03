@@ -1,9 +1,10 @@
-﻿using System;
+﻿using GroupBoxGenerator.Models;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Output
 {
     /// <summary>
     /// 依 <see cref="GenerationScript"/> 建出可互動的 GroupBox 控制項樹，供 Preview 分頁使用。
@@ -12,7 +13,7 @@ namespace GroupBoxGenerator
     /// 所有名稱與座標都直接取自腳本裡的字面值。Preview 畫得出來，就代表腳本的資訊足夠自足。
     /// </para>
     /// </summary>
-    public static class GroupBoxRenderer
+    public static class CustomGroupBoxRenderer
     {
         /// <summary>
         /// 建出 GroupBox。控制項可打字、可下拉，但改動不會回寫腳本或 Config 分頁。
@@ -66,10 +67,7 @@ namespace GroupBoxGenerator
                 Size = new Size(field.LabelBounds.Width, field.LabelBounds.Height)
             };
 
-            if (toolTip != null)
-            {
-                toolTip.SetToolTip(label, BuildToolTipText(field));
-            }
+            toolTip?.SetToolTip(label, BuildToolTipText(field));
 
             return label;
         }
@@ -137,7 +135,7 @@ namespace GroupBoxGenerator
             }
 
             var index = comboBox.Items.IndexOf(field.Content ?? string.Empty);
-            comboBox.SelectedIndex = index >= 0 ? index : (comboBox.Items.Count > 0 ? 0 : -1);
+            comboBox.SelectedIndex = index >= 0 ? index : comboBox.Items.Count > 0 ? 0 : -1;
             return comboBox;
         }
 
@@ -199,11 +197,11 @@ namespace GroupBoxGenerator
         private static decimal Bound(double? value, ScriptField field, bool upper)
         {
             var fallback = ScriptKind.Is(field.Kind, ScriptKind.Int)
-                ? (upper ? int.MaxValue : int.MinValue)
-                : (upper ? ScriptDefaults.UnboundedNumeric : -ScriptDefaults.UnboundedNumeric);
+                ? upper ? int.MaxValue : int.MinValue
+                : upper ? ScriptDefaults.UnboundedNumeric : -ScriptDefaults.UnboundedNumeric;
 
             if (!value.HasValue || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return fallback;
-            if (value.Value <= (double)(-ScriptDefaults.UnboundedNumeric)) return -ScriptDefaults.UnboundedNumeric;
+            if (value.Value <= (double)-ScriptDefaults.UnboundedNumeric) return -ScriptDefaults.UnboundedNumeric;
             if (value.Value >= (double)ScriptDefaults.UnboundedNumeric) return ScriptDefaults.UnboundedNumeric;
             return (decimal)value.Value;
         }

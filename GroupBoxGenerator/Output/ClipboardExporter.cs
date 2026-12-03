@@ -1,4 +1,5 @@
-﻿using System;
+﻿using GroupBoxGenerator.Models;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.Design;
@@ -6,7 +7,7 @@ using System.ComponentModel.Design.Serialization;
 using System.IO;
 using System.Windows.Forms;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Output
 {
     /// <summary>
     /// 把 GroupBox 放上剪貼簿，讓 Visual Studio 的 WinForms 設計工具能直接貼上。
@@ -40,7 +41,7 @@ namespace GroupBoxGenerator
         /// 這類不該跟著跑的東西一起搬走。
         /// </para>
         /// </summary>
-        private static readonly string[] CopiedProperties =
+        private static readonly string[] _copiedProperties =
         {
             "AutoSize",
             "Text",
@@ -127,8 +128,7 @@ namespace GroupBoxGenerator
                     var store = service.LoadStore(stream);
                     foreach (var item in service.Deserialize(store, host.Container))
                     {
-                        var control = item as Control;
-                        if (control == null) continue;
+                        if (!(item is Control control)) continue;
                         lines.Add(Describe(control));
                     }
                 }
@@ -158,27 +158,23 @@ namespace GroupBoxGenerator
         /// </summary>
         private static string Extra(Control control)
         {
-            var comboBox = control as ComboBox;
-            if (comboBox != null)
+            if (control is ComboBox comboBox)
             {
                 var items = new string[comboBox.Items.Count];
                 comboBox.Items.CopyTo(items, 0);
                 return string.Join(",", items);
             }
 
-            var numericUpDown = control as NumericUpDown;
-            if (numericUpDown != null)
+            if (control is NumericUpDown numericUpDown)
             {
                 return string.Format("places={0};value={1};min={2};max={3}",
                     numericUpDown.DecimalPlaces, numericUpDown.Value,
                     numericUpDown.Minimum, numericUpDown.Maximum);
             }
 
-            var checkBox = control as CheckBox;
-            if (checkBox != null) return "checked=" + checkBox.Checked;
+            if (control is CheckBox checkBox) return "checked=" + checkBox.Checked;
 
-            var label = control as Label;
-            if (label != null) return "autosize=" + label.AutoSize + ";align=" + label.TextAlign;
+            if (control is Label label) return "autosize=" + label.AutoSize + ";align=" + label.TextAlign;
 
             return string.Empty;
         }
@@ -216,13 +212,13 @@ namespace GroupBoxGenerator
         /// <summary>
         /// 在設計工具主機裡重建腳本描述的 GroupBox。
         /// <para>
-        /// 先用 <see cref="GroupBoxRenderer"/> 畫一份離線的樹當範本，再把屬性抄到主機建的元件上。
+        /// 先用 <see cref="CustomGroupBoxRenderer"/> 畫一份離線的樹當範本，再把屬性抄到主機建的元件上。
         /// 這樣 Preview 與 Copy 出來的東西保證一致，不必維護第二套建構邏輯。
         /// </para>
         /// </summary>
         private static GroupBox Rebuild(GenerationScript script, IDesignerHost host, Control root)
         {
-            using (var template = GroupBoxRenderer.Build(script, null))
+            using (var template = CustomGroupBoxRenderer.Build(script, null))
             {
                 var groupBox = (GroupBox)host.CreateComponent(typeof(GroupBox), template.Name);
                 root.Controls.Add(groupBox);
@@ -247,7 +243,7 @@ namespace GroupBoxGenerator
         {
             var properties = TypeDescriptor.GetProperties(target);
 
-            foreach (var name in CopiedProperties)
+            foreach (var name in _copiedProperties)
             {
                 var property = properties[name];
                 if (property == null || property.IsReadOnly) continue;
@@ -268,20 +264,18 @@ namespace GroupBoxGenerator
         /// </summary>
         private static void CopyItems(Control source, Control target, IDesignerHost host)
         {
-            var sourceBox = source as ComboBox;
-            var targetBox = target as ComboBox;
-            if (sourceBox == null || targetBox == null || sourceBox.Items.Count == 0) return;
+            if (!(source is ComboBox sourceBox) || !(target is ComboBox targetBox) || sourceBox.Items.Count == 0) return;
 
             var changeService = (IComponentChangeService)host.GetService(typeof(IComponentChangeService));
             var property = TypeDescriptor.GetProperties(targetBox)["Items"];
 
-            if (changeService != null) changeService.OnComponentChanging(targetBox, property);
+            changeService?.OnComponentChanging(targetBox, property);
 
             var items = new object[sourceBox.Items.Count];
             sourceBox.Items.CopyTo(items, 0);
             targetBox.Items.AddRange(items);
 
-            if (changeService != null) changeService.OnComponentChanged(targetBox, property, null, null);
+            changeService?.OnComponentChanged(targetBox, property, null, null);
         }
 
         /// <summary>

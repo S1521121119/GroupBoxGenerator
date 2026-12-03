@@ -1,7 +1,8 @@
-﻿using System.Drawing;
+﻿using GroupBoxGenerator.Models;
+using System.Drawing;
 using System.Linq;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Scripting
 {
     /// <summary>
     /// 把 <see cref="SectionModel"/>（即 Config 分頁當下內容）加上 Namespace / BaseName，

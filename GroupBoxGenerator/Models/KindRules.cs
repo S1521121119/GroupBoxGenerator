@@ -1,6 +1,7 @@
-﻿using System.Globalization;
+﻿using GroupBoxGenerator.Ini;
+using System.Globalization;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Models
 {
     /// <summary>
     /// 「哪個型別用得到哪些欄位」的單一權威來源。

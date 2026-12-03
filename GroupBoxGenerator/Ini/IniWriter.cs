@@ -1,6 +1,7 @@
-﻿using System.Text;
+﻿using GroupBoxGenerator.Models;
+using System.Text;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Ini
 {
     /// <summary>
     /// <see cref="SectionModel"/> → ini 文字。<see cref="IniAnalyzer"/> 的反向。

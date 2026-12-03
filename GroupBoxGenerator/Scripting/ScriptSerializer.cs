@@ -1,9 +1,10 @@
-﻿using Newtonsoft.Json;
+﻿using GroupBoxGenerator.Models;
+using Newtonsoft.Json;
 using System;
 using System.IO;
 using System.Text;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Scripting
 {
     /// <summary>
     /// <see cref="GenerationScript"/> 的 JSON 讀寫。Newtonsoft 的設定集中在這裡一處。
@@ -20,7 +21,7 @@ namespace GroupBoxGenerator
         /// 序列化設定。<c>NullValueHandling.Include</c> 是刻意的：
         /// 不適用的欄位也要寫出 <c>null</c>，手改的人才看得出有哪些格子可填。
         /// </summary>
-        private static readonly JsonSerializerSettings Settings = new JsonSerializerSettings
+        private static readonly JsonSerializerSettings _settings = new JsonSerializerSettings
         {
             Formatting = Formatting.Indented,
             NullValueHandling = NullValueHandling.Include,
@@ -28,14 +29,14 @@ namespace GroupBoxGenerator
         };
 
         /// <summary>不含 BOM 的 UTF-8。</summary>
-        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+        private static readonly UTF8Encoding _utf8NoBom = new UTF8Encoding(false);
 
         /// <summary>
         /// 把腳本序列化成 JSON 文字。
         /// </summary>
         public static string ToJson(GenerationScript script)
         {
-            return JsonConvert.SerializeObject(script, Settings);
+            return JsonConvert.SerializeObject(script, _settings);
         }
 
         /// <summary>
@@ -56,7 +57,7 @@ namespace GroupBoxGenerator
 
             try
             {
-                var script = JsonConvert.DeserializeObject<GenerationScript>(json, Settings);
+                var script = JsonConvert.DeserializeObject<GenerationScript>(json, _settings);
                 if (script == null)
                 {
                     error = "script deserialized to null";
@@ -76,7 +77,7 @@ namespace GroupBoxGenerator
         /// </summary>
         public static void Save(GenerationScript script, string path)
         {
-            File.WriteAllText(path, ToJson(script), Utf8NoBom);
+            File.WriteAllText(path, ToJson(script), _utf8NoBom);
         }
 
         /// <summary>
@@ -87,7 +88,6 @@ namespace GroupBoxGenerator
         /// <returns>載入的腳本；失敗時為 <c>null</c>。</returns>
         public static GenerationScript Load(string path, out string error)
         {
-            error = null;
             try
             {
                 return FromJson(File.ReadAllText(path), out error);

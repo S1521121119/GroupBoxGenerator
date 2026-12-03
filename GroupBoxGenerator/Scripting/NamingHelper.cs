@@ -1,24 +1,26 @@
-﻿using System;
+﻿using GroupBoxGenerator.Models;
+using GroupBoxGenerator.Output;
+using System;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Scripting
 {
     /// <summary>
     /// 識別字與顯示文字的推導。
     /// <para>
     /// <b>只有 <see cref="ScriptBuilder"/> 與 <see cref="ScriptValidator"/> 可以使用本類別。</b>
-    /// <see cref="CodeGenerator"/> 與 <see cref="GroupBoxRenderer"/> 一律讀 Script 裡已推導好的字面值，
+    /// <see cref="CodeGenerator"/> 與 <see cref="CustomGroupBoxRenderer"/> 一律讀 Script 裡已推導好的字面值，
     /// 不得呼叫這裡的任何方法，否則 Script 就不再自足。
     /// </para>
     /// </summary>
     public static class NamingHelper
     {
         /// <summary>C# 識別字的合法形式（不檢查保留字）。</summary>
-        private static readonly Regex IdentifierPattern = new Regex(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
+        private static readonly Regex _identifierPattern = new Regex(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
 
         /// <summary>切詞用：非英數字元皆視為分隔。</summary>
-        private static readonly Regex NonWordPattern = new Regex(@"[^A-Za-z0-9]+", RegexOptions.Compiled);
+        private static readonly Regex _nonWordPattern = new Regex(@"[^A-Za-z0-9]+", RegexOptions.Compiled);
 
         /// <summary>
         /// 轉成 PascalCase。<c>lastMacAddress</c> → <c>LastMacAddress</c>。
@@ -81,7 +83,7 @@ namespace GroupBoxGenerator
         /// </summary>
         public static bool IsValidIdentifier(string text)
         {
-            return !string.IsNullOrEmpty(text) && IdentifierPattern.IsMatch(text);
+            return !string.IsNullOrEmpty(text) && _identifierPattern.IsMatch(text);
         }
 
         /// <summary>
@@ -106,7 +108,7 @@ namespace GroupBoxGenerator
         {
             if (string.IsNullOrEmpty(text)) return new string[0];
 
-            var spaced = NonWordPattern.Replace(text, " ");
+            var spaced = _nonWordPattern.Replace(text, " ");
             spaced = Regex.Replace(spaced, @"(?<=[a-z0-9])(?=[A-Z])", " ");
             spaced = Regex.Replace(spaced, @"(?<=[A-Za-z])(?=[0-9])", " ");
             return spaced.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);

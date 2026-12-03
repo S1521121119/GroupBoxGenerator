@@ -1,14 +1,16 @@
-﻿using System.Collections.Generic;
+﻿using GroupBoxGenerator.Models;
+using GroupBoxGenerator.Output;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace GroupBoxGenerator
+namespace GroupBoxGenerator.Scripting
 {
     /// <summary>
     /// GroupBox 的排版常數與尺寸公式。
     /// <para>
     /// <b>只有 <see cref="ScriptBuilder"/> 可以使用本類別。</b>
-    /// 算出來的數字會寫進 Script，之後 <see cref="GroupBoxRenderer"/> 與 <see cref="CodeGenerator"/>
+    /// 算出來的數字會寫進 Script，之後 <see cref="CustomGroupBoxRenderer"/> 與 <see cref="CodeGenerator"/>
     /// 都只讀 Script 裡的座標，不得回頭呼叫這裡重算。
     /// </para>
     /// </summary>
