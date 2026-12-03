@@ -234,8 +234,8 @@ Vista 風格的選資料夾對話框：`IFileOpenDialog` + `FOS_PICKFOLDERS | FO
   （`txtNamespace` 預設 `CustomSetting`、`txtBaseName` 預設 `ToSafeIdentifier(Section)`）→ `ResetChangeBaseline` → `_awaitingFirstUpdate = true` → `RunRendering(false)`。
   解析失敗：`txtTextContent` 轉 `LightPink`、`SetScript(null)`、清 Preview。
 - `RunRendering(bool switchTab)` → `bool`：`LogFieldErrors` → `BaseName` 合法 → `ScriptBuilder.Build` → `ScriptValidator.Validate` → `SetScript` → `RenderPreview`。
-- `BtnUpdateContent_Click`：`LogFieldErrors` → `RunRendering(false)` 成功才 `txtTextContent = IniWriter.Write(_model)` → `ResetChangeBaseline` → `_awaitingFirstUpdate = false`。
-- `UpdateCommandState`：`tbAnalysisResult` ← `_model != null || _script != null`；`btnAnalysis` ← 文字與 `_analyzedText` 不同；
+- `BtnUpdate_Click`：`LogFieldErrors` → `RunRendering(false)` 成功才 `txtTextContent = IniWriter.Write(_model)` → `ResetChangeBaseline` → `_awaitingFirstUpdate = false`。
+- `UpdateCommandState`：`tabAnalysisResult` ← `_model != null || _script != null`；`btnAnalysis` ← 文字與 `_analyzedText` 不同；
   `btnUpdate` ← `_model != null && (_awaitingFirstUpdate || HasPendingChanges())`。
 - `HasPendingChanges`：`IniWriter.Write(_model)`、Namespace、BaseName 任一與基準不同。
 - `ChangeTracking_TextChanged`（`txtTextContent`／`txtNamespace`／`txtBaseName`）→ `UpdateCommandState`。
@@ -246,18 +246,18 @@ Vista 風格的選資料夾對話框：`IFileOpenDialog` + `FOS_PICKFOLDERS | FO
 | 成員 | 用途 |
 |---|---|
 | `PropertyRow` | 十列的順序：KeyName／Name／Type／Options／Min／Max／Content／Description／Visible／ReadOnly |
-| `InitializePropertyEditors` | 建構子呼叫：填 `cboPropType`、建 `_rowControls`、清空 |
+| `InitializePropertyEditors` | 建構子呼叫：填 `cmbPropType`、建 `_rowControls`、清空 |
 | `ClearPropertyEditors` | 清空所有欄位與標記，停用面板 |
 | `LstKeyList_SelectedIndexChanged` | 填表（暫停事件）→ `ApplyContentEditor` → `ApplyRowVisibility` → 清標記 → `RevalidateRows`，啟用面板 |
-| `ApplyContentEditor` / `ShowContentEditor` | 依型別在 `pnlPropContent` 內只顯示一個：Enum 且有 Options → `cboPropContent`；Bool → `chkPropContent`；其餘 → `txtPropContent` |
+| `ApplyContentEditor` / `ShowContentEditor` | 依型別在 `pnlPropContent` 內只顯示一個：Enum 且有 Options → `cmbPropContent`；Bool → `chkPropContent`；其餘 → `txtPropContent` |
 | `RowApplies` / `ApplyRowVisibility` / `SetRowVisible` | 依 `KindRules` 隱藏 Options／Min／Max；隱藏時清標記 |
 | `PropertyText_TextChanged` | 所有 TextBox 共用：寫回 model → `RevalidateRows` → `UpdateCommandState`；Options 改走 `RefreshRows(key, false)` |
-| `CboPropType_SelectedIndexChanged` | 換型別、Min/Max 重設為無界慣例值、`RefreshRows(key, true)` |
-| `CboPropContent_SelectedIndexChanged` / `PropertyCheck_CheckedChanged` | 寫回 Content／Visible／ReadOnly |
+| `CmbPropType_SelectedIndexChanged` | 換型別、Min/Max 重設為無界慣例值、`RefreshRows(key, true)` |
+| `CmbPropContent_SelectedIndexChanged` / `PropertyCheck_CheckedChanged` | 寫回 Content／Visible／ReadOnly |
 | `RefreshRows` | 暫停事件下：同步 Min/Max 文字（換型別時）→ 換 Content 控制項（換成 Bool 時同步 Content）→ 列可見性 → 重驗 |
 | `ValidateField` / `ValidateContent` / `CheckRange` | 單欄驗證，回傳錯誤訊息或 `null` |
 | `RevalidateRows` | 重驗 Options／Min／Max／Content，不適用的列一律清標記 |
-| `MarkField` / `ClearFieldMarks` | 更新 `_fieldErrors`、底色（`LightPink`／`Color.Empty`）與 `ttKeyInfo` tooltip；Content 三種控制項一起標 |
+| `MarkField` / `ClearFieldMarks` | 更新 `_fieldErrors`、底色（`LightPink`／`Color.Empty`）與 `tipKeyInfo` tooltip；Content 三種控制項一起標 |
 | `PropertyEditor_Leave` | 離開 Options／Min／Max／Content 時仍不合法才 Log |
 | `LogFieldErrors` | 有紅底欄位時逐一 Log 並回傳 `true`，Rendering／Update 據此擋下 |
 | `ValueText` | Options／Min／Max 讀文字框原文（才驗得出解析失敗）；Content 讀 `key.Content` |
@@ -268,7 +268,7 @@ Vista 風格的選資料夾對話框：`IFileOpenDialog` + `FOS_PICKFOLDERS | FO
 
 - `SetScript`：同步 `txtScript`、`tsmiSaveScript.Enabled`、`UpdateCommandState`。`RenderPreview`：清空 `pnlPreview` 後依 Script 重畫。
 - `BtnExport_Click`：Script 驗證 → `ConfirmExport`（列出四檔與內容）→ `FolderSelectDialog` → `ConfirmOverwrite` → 寫四檔（UTF-8 含 BOM）。
-- `BtnCopy_Click`：`ClipboardExporter.CopyToClipboard`，成功後 `ttCopied` 氣泡提示。
+- `BtnCopy_Click`：`ClipboardExporter.CopyToClipboard`，成功後 `tipCopied` 氣泡提示。
 - `TsmiLoadScript_Click` / `TsmiSaveScript_Click`：`ScriptSerializer.Load` → `ScriptValidator.Validate` → `SetScript` + `RenderPreview`；存檔預設 `{BaseName}.gbscript.json`。
 
 ---
@@ -316,9 +316,9 @@ timeout=3000
 
 | # | 動作 | 預期 |
 |---|---|---|
-| 1 | 剛啟動 | tbAnalysisResult、Analysis、Update 全部停用 |
+| 1 | 剛啟動 | tabAnalysisResult、Analysis、Update 全部停用 |
 | 2 | 貼入 ini | Analysis 可用 |
-| 3 | 按 Analysis | `txtSectionName` = `General`；Log 出現 `WARN ignored section: Network`；`lstKeyList` 5 筆；接著出現 `Rendering start` / `Rendering done`，停在 Config 分頁；tbAnalysisResult 可用、Analysis 停用、**Update 可用** |
+| 3 | 按 Analysis | `txtSectionName` = `General`；Log 出現 `WARN ignored section: Network`；`lstKeyList` 5 筆；接著出現 `Rendering start` / `Rendering done`，停在 Config 分頁；tabAnalysisResult 可用、Analysis 停用、**Update 可用** |
 | 4 | 不改任何欄位，直接按 Update | `txtTextContent` 換成結構化註解格式；Analysis、Update 都停用 |
 | 5 | 點 `type` | Type = Enum、Options = `mock,real,sim`、Content 是下拉且選 `mock`、Description = `連線型態 預設 mock`；Min/Max 兩列不在畫面上 |
 | 6 | 點 `hostCallLogLevel` | Type = Int（`0` 不算 Bool）、Min/Max 可編輯、Options 不在畫面上、Content 是 TextBox |
@@ -346,14 +346,14 @@ timeout=3000
 | 28 | 按 Export | 先跳確認視窗，列出四個檔名、`enum GENERAL_TYPE`、Namespace、欄位數；按「確定」→ 選目錄 → 產出四檔 |
 | 29 | 再按一次 Export 選同目錄 | 確認視窗之後跳覆寫確認 |
 | 30 | Export 確認視窗按「取消」 | 不開選目錄對話框，Log `Export cancelled` |
-| 31 | ini 改成沒有任何 Section 的文字再按 Analysis | `txtTextContent` 轉 `LightPink`、Log `Analysis aborted`；Script、Preview 清空，Save Script 置灰，tbAnalysisResult 停用 |
+| 31 | ini 改成沒有任何 Section 的文字再按 Analysis | `txtTextContent` 轉 `LightPink`、Log `Analysis aborted`；Script、Preview 清空，Save Script 置灰，tabAnalysisResult 停用 |
 
 ### Script 專項
 
 | # | 動作 | 預期 |
 |---|---|---|
 | S1 | File ▸ Save Script | 產出 `General.gbscript.json`，用編輯器打開可讀 |
-| S2 | 關掉程式重開，直接 File ▸ Load Script 選 S1 的檔 | 載入成功、`txtScript` 有內容、Preview 畫得出來、tbAnalysisResult 可用；完全沒按過 Analysis |
+| S2 | 關掉程式重開，直接 File ▸ Load Script 選 S1 的檔 | 載入成功、`txtScript` 有內容、Preview 畫得出來、tabAnalysisResult 可用；完全沒按過 Analysis |
 | S3 | 承 S2 直接按 Export | 正常產出四檔，內容與 S1 那份相同 |
 | S4 | 外部把 `LabelText` 從 `Type` 改成 `Connection Mode`，Load | Preview 的標籤變了；產出的 Designer 也是新文字 |
 | S5 | 外部把 `ControlName` 從 `cmbType` 改成 `cmbConnMode`，Load 後 Export | 產出的 Designer 與控制項程式碼都用新名字，可編譯 |

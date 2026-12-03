@@ -138,9 +138,9 @@ namespace GroupBoxGenerator.Controls
         /// <summary>
         /// 切到 Script 分頁時依目前內容重新產生腳本文字。
         /// </summary>
-        private void TbConfigView_SelectedIndexChanged(object sender, EventArgs e)
+        private void TabConfigView_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (tbConfigView.SelectedTab == tpScript) TryBuildScript(out _, out _);
+            if (tabConfigView.SelectedTab == tpgScript) TryBuildScript(out _, out _);
         }
 
         private void WriteLog(string line)
@@ -153,13 +153,13 @@ namespace GroupBoxGenerator.Controls
         /// </summary>
         private void InitializePropertyEditors()
         {
-            cboPropType.Items.AddRange(Enum.GetNames(typeof(ValueKind)));
+            cmbPropType.Items.AddRange(Enum.GetNames(typeof(ValueKind)));
 
             _rowControls = new Dictionary<PropertyRow, Control[]>
             {
                 { PropertyRow.KeyName, new Control[] { lblPropKeyName, txtPropKeyName } },
                 { PropertyRow.Name, new Control[] { lblPropName, txtPropName } },
-                { PropertyRow.Type, new Control[] { lblPropType, cboPropType } },
+                { PropertyRow.Type, new Control[] { lblPropType, cmbPropType } },
                 { PropertyRow.Options, new Control[] { lblPropOptions, txtPropOptions } },
                 { PropertyRow.Min, new Control[] { lblPropMin, txtPropMin } },
                 { PropertyRow.Max, new Control[] { lblPropMax, txtPropMax } },
@@ -182,12 +182,12 @@ namespace GroupBoxGenerator.Controls
             {
                 txtPropKeyName.Clear();
                 txtPropName.Clear();
-                cboPropType.SelectedIndex = -1;
+                cmbPropType.SelectedIndex = -1;
                 txtPropOptions.Clear();
                 txtPropMin.Clear();
                 txtPropMax.Clear();
                 txtPropContent.Clear();
-                cboPropContent.Items.Clear();
+                cmbPropContent.Items.Clear();
                 chkPropContent.Checked = false;
                 ShowContentEditor(txtPropContent);
                 txtPropDescription.Clear();
@@ -220,7 +220,7 @@ namespace GroupBoxGenerator.Controls
             {
                 txtPropKeyName.Text = key.KeyName;
                 txtPropName.Text = key.Name;
-                cboPropType.SelectedItem = key.Kind.ToString();
+                cmbPropType.SelectedItem = key.Kind.ToString();
                 txtPropOptions.Text = string.Join(",", key.Options);
                 txtPropMin.Text = KindRules.FormatBound(key.Min);
                 txtPropMax.Text = KindRules.FormatBound(key.Max);
@@ -254,12 +254,12 @@ namespace GroupBoxGenerator.Controls
         {
             if (key.Kind == ValueKind.Enum && key.Options.Count > 0)
             {
-                cboPropContent.BeginUpdate();
-                cboPropContent.Items.Clear();
-                foreach (var option in key.Options) cboPropContent.Items.Add(option);
-                cboPropContent.EndUpdate();
-                cboPropContent.SelectedIndex = key.Options.IndexOf(key.Content);
-                ShowContentEditor(cboPropContent);
+                cmbPropContent.BeginUpdate();
+                cmbPropContent.Items.Clear();
+                foreach (var option in key.Options) cmbPropContent.Items.Add(option);
+                cmbPropContent.EndUpdate();
+                cmbPropContent.SelectedIndex = key.Options.IndexOf(key.Content);
+                ShowContentEditor(cmbPropContent);
             }
             else if (key.Kind == ValueKind.Bool)
             {
@@ -282,7 +282,7 @@ namespace GroupBoxGenerator.Controls
         private void ShowContentEditor(Control editor)
         {
             txtPropContent.Visible = editor == txtPropContent;
-            cboPropContent.Visible = editor == cboPropContent;
+            cmbPropContent.Visible = editor == cmbPropContent;
             chkPropContent.Visible = editor == chkPropContent;
         }
 
@@ -382,7 +382,7 @@ namespace GroupBoxGenerator.Controls
                     return new Control[] { txtPropMax };
 
                 case PropertyRow.Content:
-                    return new Control[] { txtPropContent, cboPropContent, chkPropContent };
+                    return new Control[] { txtPropContent, cmbPropContent, chkPropContent };
 
                 default:
                     return new Control[0];
@@ -403,7 +403,7 @@ namespace GroupBoxGenerator.Controls
             {
                 // Color.Empty 代表回到控制項自己的預設底色。
                 editor.BackColor = error == null ? Color.Empty : InvalidBackColor;
-                ttKeyInfo.SetToolTip(editor, error);
+                tipKeyInfo.SetToolTip(editor, error);
             }
         }
 
@@ -574,14 +574,14 @@ namespace GroupBoxGenerator.Controls
         /// <summary>
         /// Type 下拉一選就換型別並重建屬性表。
         /// </summary>
-        private void CboPropType_SelectedIndexChanged(object sender, EventArgs e)
+        private void CmbPropType_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (_suspendEditorEvents) return;
 
             var key = SelectedKey();
             if (key == null) return;
 
-            var kind = ParseKind(cboPropType.SelectedItem as string, key.Kind);
+            var kind = ParseKind(cmbPropType.SelectedItem as string, key.Kind);
             if (kind == key.Kind) return;
 
             key.Kind = kind;
@@ -594,12 +594,12 @@ namespace GroupBoxGenerator.Controls
         /// <summary>
         /// Enum 的 Content 下拉一選就寫回 model。
         /// </summary>
-        private void CboPropContent_SelectedIndexChanged(object sender, EventArgs e)
+        private void CmbPropContent_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (_suspendEditorEvents) return;
 
             var key = SelectedKey();
-            if (key == null || !(cboPropContent.SelectedItem is string selected)) return;
+            if (key == null || !(cmbPropContent.SelectedItem is string selected)) return;
 
             key.Content = selected;
             RevalidateRows(key);

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace GroupBoxGenerator.Ini
 {
     /// <summary>
-    /// 在 ini 原文中替換單一 Section，其他文字原樣保留。
+    /// 在 ini 原文中替換或移除單一 Section，其他文字原樣保留。
     /// </summary>
     public static class IniSectionText
     {
@@ -35,12 +35,8 @@ namespace GroupBoxGenerator.Ini
             var header = lines.FindIndex(x => IsHeaderOf(x, sectionName));
             if (header < 0) return false;
 
-            var end = lines.FindIndex(header + 1, x => _headerPattern.IsMatch(x));
-            if (end < 0) end = lines.Count;
-            while (end > header + 1 && (IsBlank(lines[end - 1]) || IsComment(lines[end - 1]))) end--;
-
-            var start = header;
-            while (start > 0 && IsParserComment(lines[start - 1])) start--;
+            var end = FindSectionEnd(lines, header);
+            var start = FindSectionStart(lines, header);
 
             var replacement = SplitLines(sectionIni.TrimEnd('\r', '\n'));
 
@@ -65,6 +61,58 @@ namespace GroupBoxGenerator.Ini
             lines.InsertRange(start, replacement);
             result = string.Join(newLine, lines);
             return true;
+        }
+
+        /// <summary>
+        /// 移除第一個名稱相符的 Section。
+        /// <para>
+        /// 範圍從緊貼 Section 上方的註解到它最後一行內容；之後的註解屬於下一個 Section，
+        /// 隔著空行的上方註解（例如檔頭說明）也原地保留。移除後相接的多餘空行一併去掉。
+        /// </para>
+        /// </summary>
+        /// <param name="text">ini 原文。</param>
+        /// <param name="sectionName">要移除的 Section 名稱。</param>
+        /// <param name="result">成功時為新全文，否則為原文。</param>
+        /// <returns>找到 Section 時為 <c>true</c>。</returns>
+        public static bool TryRemove(string text, string sectionName, out string result)
+        {
+            result = text;
+            if (string.IsNullOrEmpty(text)) return false;
+
+            var newLine = text.Contains("\r\n") ? "\r\n" : "\n";
+            var lines = SplitLines(text);
+
+            var header = lines.FindIndex(x => IsHeaderOf(x, sectionName));
+            if (header < 0) return false;
+
+            var end = FindSectionEnd(lines, header);
+            var start = FindSectionStart(lines, header);
+            lines.RemoveRange(start, end - start);
+
+            if (start == 0 || IsBlank(lines[start - 1]))
+            {
+                while (start < lines.Count && IsBlank(lines[start])) lines.RemoveAt(start);
+            }
+
+            result = string.Join(newLine, lines);
+            return true;
+        }
+
+        // Section 最後一行內容的下一行；尾端的空行與註解不算
+        private static int FindSectionEnd(List<string> lines, int header)
+        {
+            var end = lines.FindIndex(header + 1, x => _headerPattern.IsMatch(x));
+            if (end < 0) end = lines.Count;
+            while (end > header + 1 && (IsBlank(lines[end - 1]) || IsComment(lines[end - 1]))) end--;
+            return end;
+        }
+
+        // 含緊貼標頭上方註解的起始行
+        private static int FindSectionStart(List<string> lines, int header)
+        {
+            var start = header;
+            while (start > 0 && IsParserComment(lines[start - 1])) start--;
+            return start;
         }
 
         private static List<string> SplitLines(string text)

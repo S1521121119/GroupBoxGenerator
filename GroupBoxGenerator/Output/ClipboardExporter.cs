@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.Design;
 using System.ComponentModel.Design.Serialization;
+using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 
@@ -30,6 +31,9 @@ namespace GroupBoxGenerator.Output
     {
         /// <summary>Visual Studio 設計工具用來搬移元件的剪貼簿格式名稱。</summary>
         public const string DesignerComponentsFormat = "CF_DESIGNERCOMPONENTS_V2";
+
+        /// <summary>一次複製多個 GroupBox 時的垂直間距。</summary>
+        private const int _groupBoxSpacing = 6;
 
         /// <summary>
         /// 會被複製到設計工具元件上的屬性，順序有意義。
@@ -74,21 +78,45 @@ namespace GroupBoxGenerator.Output
         {
             if (script == null) throw new ArgumentNullException("script");
 
+            return Serialize(new[] { script });
+        }
+
+        /// <summary>
+        /// 依多份腳本建出控制項樹，一起序列化；各 GroupBox 依清單順序由上往下排。
+        /// </summary>
+        /// <param name="scripts">來源腳本。</param>
+        /// <returns>序列化後的位元組。</returns>
+        public static byte[] Serialize(IList<GenerationScript> scripts)
+        {
+            if (scripts == null) throw new ArgumentNullException("scripts");
+
             using (var surface = new DesignSurface())
             {
                 surface.BeginLoad(typeof(UserControl));
 
                 var host = (IDesignerHost)surface.GetService(typeof(IDesignerHost));
                 var root = (Control)host.RootComponent;
-                var groupBox = Rebuild(script, host, root);
+                var groupBoxes = new List<GroupBox>();
+                var top = 0;
+                foreach (var script in scripts)
+                {
+                    var groupBox = Rebuild(script, host, root);
+                    TypeDescriptor.GetProperties(groupBox)["Location"].SetValue(groupBox, new Point(0, top));
+                    top = groupBox.Bottom + _groupBoxSpacing;
+                    groupBoxes.Add(groupBox);
+                }
 
                 // DesignSurface 只在走 CodeDom 載入器時才會登記 ComponentSerializationService，
                 // 這裡是型別載入（BeginLoad(typeof(UserControl))），所以自己建一個並把 surface 當 provider。
                 var service = new CodeDomComponentSerializationService(surface);
                 using (var store = service.CreateStore())
                 {
-                    service.Serialize(store, groupBox);
-                    foreach (Control child in groupBox.Controls) service.Serialize(store, child);
+                    foreach (var groupBox in groupBoxes)
+                    {
+                        service.Serialize(store, groupBox);
+                        foreach (Control child in groupBox.Controls) service.Serialize(store, child);
+                    }
+
                     store.Close();
 
                     using (var stream = new MemoryStream())
@@ -187,12 +215,25 @@ namespace GroupBoxGenerator.Output
         /// <returns>成功時為 <c>true</c>。</returns>
         public static bool CopyToClipboard(GenerationScript script, out string error)
         {
+            if (script == null) throw new ArgumentNullException("script");
+
+            return CopyToClipboard(new[] { script }, out error);
+        }
+
+        /// <summary>
+        /// 依多份腳本建出控制項樹並一起放上剪貼簿。
+        /// </summary>
+        /// <param name="scripts">來源腳本。</param>
+        /// <param name="error">失敗原因；成功時為 <c>null</c>。</param>
+        /// <returns>成功時為 <c>true</c>。</returns>
+        public static bool CopyToClipboard(IList<GenerationScript> scripts, out string error)
+        {
             error = null;
 
             try
             {
                 var data = new DataObject();
-                data.SetData(DesignerComponentsFormat, Serialize(script));
+                data.SetData(DesignerComponentsFormat, Serialize(scripts));
                 Clipboard.SetDataObject(data, true);
                 return true;
             }
@@ -220,13 +261,13 @@ namespace GroupBoxGenerator.Output
         {
             using (var template = CustomGroupBoxRenderer.Build(script, null))
             {
-                var groupBox = (GroupBox)host.CreateComponent(typeof(GroupBox), template.Name);
+                var groupBox = (GroupBox)host.CreateComponent(typeof(GroupBox), UniqueName(host, template.Name));
                 root.Controls.Add(groupBox);
                 CopyProperties(template, groupBox);
 
                 foreach (Control child in template.Controls)
                 {
-                    var target = (Control)host.CreateComponent(child.GetType(), child.Name);
+                    var target = (Control)host.CreateComponent(child.GetType(), UniqueName(host, child.Name));
                     groupBox.Controls.Add(target);
                     CopyItems(child, target, host);
                     CopyProperties(child, target);
@@ -234,6 +275,16 @@ namespace GroupBoxGenerator.Output
 
                 return groupBox;
             }
+        }
+
+        /// <summary>
+        /// 不同 Section 有同名欄位時控制項名稱會重複，而主機不接受重名，後者加上流水號。
+        /// </summary>
+        private static string UniqueName(IDesignerHost host, string name)
+        {
+            var result = name;
+            for (var i = 2; host.Container.Components[result] != null; i++) result = name + i;
+            return result;
         }
 
         /// <summary>

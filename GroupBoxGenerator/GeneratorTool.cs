@@ -1,6 +1,7 @@
 ﻿using GroupBoxGenerator.Controls;
 using GroupBoxGenerator.Ini;
 using GroupBoxGenerator.Models;
+using GroupBoxGenerator.Output;
 using GroupBoxGenerator.Scripting;
 using System;
 using System.Collections.Generic;
@@ -42,7 +43,7 @@ namespace GroupBoxGenerator
             Bottom
         }
 
-        // 浮動窗；不為 null 表示 pnlInformation 目前在浮動窗內
+        // 浮動窗；不為 null 表示 tlpInformation 目前在浮動窗內
         private Form _floatingForm;
 
         private SubPanelMode _subPanelMode = SubPanelMode.Docked;
@@ -181,12 +182,12 @@ namespace GroupBoxGenerator
             return splBody.RectangleToScreen(bounds);
         }
 
-        // 把 pnlInformation 放回 splBody.Panel2
+        // 把 tlpInformation（按鈕列與 pnlInformation）放回 splBody.Panel2
         private void ReturnInformationPanel()
         {
-            if (pnlInformation.Parent == splBody.Panel2) return;
-            pnlInformation.Parent?.Controls.Remove(pnlInformation);
-            splBody.Panel2.Controls.Add(pnlInformation);
+            if (tlpInformation.Parent == splBody.Panel2) return;
+            tlpInformation.Parent?.Controls.Remove(tlpInformation);
+            splBody.Panel2.Controls.Add(tlpInformation);
         }
 
         private void SetFloatingPanel(bool floating)
@@ -207,8 +208,8 @@ namespace GroupBoxGenerator
                 var titleHeight = _floatingForm.Height - _floatingForm.ClientSize.Height - borderWidth;
                 _floatingForm.Location = new Point(dockedBounds.X - borderWidth, dockedBounds.Y - titleHeight);
 
-                pnlInformation.Parent?.Controls.Remove(pnlInformation);
-                _floatingForm.Controls.Add(pnlInformation);
+                tlpInformation.Parent?.Controls.Remove(tlpInformation);
+                _floatingForm.Controls.Add(tlpInformation);
 
                 _floatingForm.FormClosing += FloatingForm_FormClosing;
                 _floatingForm.Show(this);
@@ -321,14 +322,17 @@ namespace GroupBoxGenerator
             UpdateCommandState();
         }
 
-        // 產生過預覽才能 Update
+        // 有預覽才能 Update／Copy All／Export All
         private void UpdateCommandState()
         {
-            tsmiUpdate.Enabled = Previews().Count > 0;
+            var hasPreview = Previews().Count > 0;
+            tsmiUpdate.Enabled = hasPreview;
+            btnCopyAll.Enabled = hasPreview;
+            btnExportAll.Enabled = hasPreview;
         }
 
         /// <summary>
-        /// 解析 <c>rtxIniData</c>，每個 Section 產生一張預覽。
+        /// 解析 <c>rtxRawData</c>，每個 Section 產生一張預覽。
         /// </summary>
         private void RunAnalysis()
         {
@@ -342,7 +346,7 @@ namespace GroupBoxGenerator
         }
 
         /// <summary>
-        /// 以每個 Section 的屬性回寫 <c>rtxIniData</c>：Edit 過的用 Edit 結果，
+        /// 以每個 Section 的屬性回寫 <c>rtxRawData</c>：Edit 過的用 Edit 結果，
         /// 其餘用目前文字解析出的內容（沒寫的屬性為型別預設值）。
         /// </summary>
         private void RunUpdate()
@@ -402,6 +406,7 @@ namespace GroupBoxGenerator
         {
             var preview = new SectionPreview { Dock = DockStyle.Top, Log = Log };
             preview.SectionChanged += SectionPreview_SectionChanged;
+            preview.DeleteRequested += SectionPreview_DeleteRequested;
             preview.LoadSection(model, Namespace, old?.BaseName ?? NamingHelper.ToSafeIdentifier(model.Name));
             preview.IsEdited = old != null && old.IsEdited;
             return preview;
@@ -423,6 +428,122 @@ namespace GroupBoxGenerator
             }
 
             if (e.NamespaceChanged) Namespace = preview.Namespace;
+        }
+
+        private void SectionPreview_DeleteRequested(object sender, EventArgs e)
+        {
+            var preview = (SectionPreview)sender;
+            var name = preview.Model.Name;
+
+            if (MessageBox.Show(this, "要刪除 Section [" + name + "] 嗎？", Caption,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+
+            if (IniSectionText.TryRemove(rtxRawData.Text, name, out string text))
+            {
+                rtxRawData.Text = text;
+                Log("Section deleted: " + name);
+            }
+            else
+            {
+                Log("ERROR section [" + name + "] not found in ini text; preview removed only");
+            }
+
+            preview.Dispose();
+            UpdateCommandState();
+        }
+
+        // 依 ini 順序（Dock = Top 的加入順序相反）取出可輸出的預覽，無法產生腳本的記 Log 後略過
+        private IList<SectionPreview> ExportablePreviews()
+        {
+            var result = new List<SectionPreview>();
+            foreach (var preview in Previews().Reverse())
+            {
+                if (preview.Script != null) result.Add(preview);
+                else Log("WARN skipped invalid section: " + preview.Model.Name);
+            }
+
+            return result;
+        }
+
+        private void BtnCopyAll_Click(object sender, EventArgs e)
+        {
+            var previews = ExportablePreviews();
+            if (previews.Count == 0)
+            {
+                Log("Copy All aborted: no valid section");
+                return;
+            }
+
+            if (!ClipboardExporter.CopyToClipboard(previews.Select(x => x.Script).ToList(), out string error))
+            {
+                Log("ERROR copy failed: " + error);
+                return;
+            }
+
+            Log(string.Format("Copied {0} sections to clipboard", previews.Count));
+        }
+
+        private void BtnExportAll_Click(object sender, EventArgs e)
+        {
+            Log("Export All start");
+            var total = Previews().Count;
+            var previews = ExportablePreviews();
+            if (previews.Count == 0)
+            {
+                Log("Export All aborted: no valid section");
+                return;
+            }
+
+            // 同名 BaseName 會寫進同一個資料夾而互相覆蓋
+            var duplicates = previews
+                .GroupBy(x => x.Script.BaseName, StringComparer.OrdinalIgnoreCase)
+                .Where(x => x.Count() > 1)
+                .Select(x => x.Key)
+                .ToList();
+            if (duplicates.Count > 0)
+            {
+                Log("ERROR duplicate BaseName: " + string.Join(", ", duplicates));
+                Log("Export All aborted");
+                return;
+            }
+
+            using (var dialog = new FolderSelectDialog())
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    Log("Export All cancelled");
+                    return;
+                }
+
+                var directory = Path.Combine(dialog.DirectoryPath, Namespace);
+                if (!ConfirmExportAll(directory, previews, total - previews.Count))
+                {
+                    Log("Export All cancelled");
+                    return;
+                }
+
+                var exported = previews.Count(x => x.WriteExportFiles(directory));
+                Log(string.Format("Export All done: {0}/{1} sections", exported, previews.Count));
+            }
+        }
+
+        // 整批只問這一次，已存在的檔案也併在這裡提醒
+        private bool ConfirmExportAll(string directory, IList<SectionPreview> previews, int skipped)
+        {
+            var lines = new List<string>
+            {
+                string.Format("將輸出 {0} 個 Section 到：", previews.Count),
+                directory
+            };
+            if (skipped > 0) lines.Add(string.Format("另有 {0} 個 Section 無法產生，將略過（詳見 Log）。", skipped));
+
+            var existing = previews.Sum(p => p.ExportFileNames()
+                .Count(f => File.Exists(Path.Combine(p.ExportDirectory(directory), f))));
+            if (existing > 0) lines.Add(string.Format("其中 {0} 個檔案已存在，將會覆寫。", existing));
+
+            return MessageBox.Show(this, string.Join(Environment.NewLine, lines), "Export All",
+                MessageBoxButtons.OKCancel,
+                existing > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information) == DialogResult.OK;
         }
 
         private void TsmiNew_Click(object sender, EventArgs e)
@@ -520,17 +641,17 @@ namespace GroupBoxGenerator
             else SaveTo(_filePath);
         }
 
-        private void SaveToolStripMenuItem_Click(object sender, EventArgs e)
+        private void TsmiSave_Click(object sender, EventArgs e)
         {
             Save();
         }
 
-        private void SaveAsToolStripMenuItem_Click(object sender, EventArgs e)
+        private void TsmiSaveAs_Click(object sender, EventArgs e)
         {
             SaveAs();
         }
 
-        private void ExitToolStripMenuItem_Click(object sender, EventArgs e)
+        private void TsmiExit_Click(object sender, EventArgs e)
         {
             Close();
         }

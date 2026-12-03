@@ -28,21 +28,26 @@
         /// </summary>
         private void InitializeComponent()
         {
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(GeneratorTool));
             this.msMenu = new System.Windows.Forms.MenuStrip();
             this.tsmiFile = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiNew = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiOpen = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmiSave = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmiSaveAs = new System.Windows.Forms.ToolStripMenuItem();
+            this.tssFileExit = new System.Windows.Forms.ToolStripSeparator();
+            this.tsmiExit = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiTools = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiAnalysis = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiUpdate = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiView = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiDockPanel = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiFloatPanel = new System.Windows.Forms.ToolStripMenuItem();
-            this.toolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            this.tssPanelMode = new System.Windows.Forms.ToolStripSeparator();
             this.tsmiPanelPosition = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiPositionRight = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmiPositionBottom = new System.Windows.Forms.ToolStripMenuItem();
-            this.tsStatus = new System.Windows.Forms.StatusStrip();
+            this.ssStatus = new System.Windows.Forms.StatusStrip();
             this.tslblNull = new System.Windows.Forms.ToolStripStatusLabel();
             this.tslblVersionTitle = new System.Windows.Forms.ToolStripStatusLabel();
             this.tslblVersionValue = new System.Windows.Forms.ToolStripStatusLabel();
@@ -56,13 +61,13 @@
             this.splExecute = new System.Windows.Forms.SplitContainer();
             this.rtxRawData = new GroupBoxGenerator.Controls.LineScrollRichTextBox();
             this.rtxLogBox = new System.Windows.Forms.RichTextBox();
+            this.tlpInformation = new System.Windows.Forms.TableLayoutPanel();
+            this.pnlInformationTools = new System.Windows.Forms.Panel();
+            this.btnCopyAll = new System.Windows.Forms.Button();
+            this.btnExportAll = new System.Windows.Forms.Button();
             this.pnlInformation = new System.Windows.Forms.Panel();
-            this.saveToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.saveAsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
-            this.exitToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.msMenu.SuspendLayout();
-            this.tsStatus.SuspendLayout();
+            this.ssStatus.SuspendLayout();
             this.tlpMain.SuspendLayout();
             this.pnlHead.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splBody)).BeginInit();
@@ -74,6 +79,8 @@
             this.splExecute.Panel1.SuspendLayout();
             this.splExecute.Panel2.SuspendLayout();
             this.splExecute.SuspendLayout();
+            this.tlpInformation.SuspendLayout();
+            this.pnlInformationTools.SuspendLayout();
             this.SuspendLayout();
             // 
             // msMenu
@@ -93,10 +100,10 @@
             this.tsmiFile.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.tsmiNew,
             this.tsmiOpen,
-            this.saveToolStripMenuItem,
-            this.saveAsToolStripMenuItem,
-            this.toolStripSeparator1,
-            this.exitToolStripMenuItem});
+            this.tsmiSave,
+            this.tsmiSaveAs,
+            this.tssFileExit,
+            this.tsmiExit});
             this.tsmiFile.Name = "tsmiFile";
             this.tsmiFile.Size = new System.Drawing.Size(37, 20);
             this.tsmiFile.Text = "File";
@@ -117,6 +124,36 @@
             this.tsmiOpen.Text = "&Open";
             this.tsmiOpen.Click += new System.EventHandler(this.TsmiOpen_Click);
             // 
+            // tsmiSave
+            // 
+            this.tsmiSave.Name = "tsmiSave";
+            this.tsmiSave.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.S)));
+            this.tsmiSave.Size = new System.Drawing.Size(184, 22);
+            this.tsmiSave.Text = "&Save";
+            this.tsmiSave.Click += new System.EventHandler(this.TsmiSave_Click);
+            // 
+            // tsmiSaveAs
+            // 
+            this.tsmiSaveAs.Name = "tsmiSaveAs";
+            this.tsmiSaveAs.ShortcutKeys = ((System.Windows.Forms.Keys)(((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Shift) 
+            | System.Windows.Forms.Keys.S)));
+            this.tsmiSaveAs.Size = new System.Drawing.Size(184, 22);
+            this.tsmiSaveAs.Text = "Save as";
+            this.tsmiSaveAs.Click += new System.EventHandler(this.TsmiSaveAs_Click);
+            // 
+            // tssFileExit
+            // 
+            this.tssFileExit.Name = "tssFileExit";
+            this.tssFileExit.Size = new System.Drawing.Size(181, 6);
+            // 
+            // tsmiExit
+            // 
+            this.tsmiExit.Name = "tsmiExit";
+            this.tsmiExit.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Alt | System.Windows.Forms.Keys.F4)));
+            this.tsmiExit.Size = new System.Drawing.Size(184, 22);
+            this.tsmiExit.Text = "Exit";
+            this.tsmiExit.Click += new System.EventHandler(this.TsmiExit_Click);
+            // 
             // tsmiTools
             // 
             this.tsmiTools.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
@@ -133,9 +170,9 @@
             this.tsmiAnalysis.Size = new System.Drawing.Size(136, 22);
             this.tsmiAnalysis.Text = "Analysis";
             this.tsmiAnalysis.Click += new System.EventHandler(this.TsmiAnalysis_Click);
-            //
+            // 
             // tsmiUpdate
-            //
+            // 
             this.tsmiUpdate.Enabled = false;
             this.tsmiUpdate.Name = "tsmiUpdate";
             this.tsmiUpdate.ShortcutKeys = System.Windows.Forms.Keys.F6;
@@ -148,7 +185,7 @@
             this.tsmiView.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.tsmiDockPanel,
             this.tsmiFloatPanel,
-            this.toolStripSeparator2,
+            this.tssPanelMode,
             this.tsmiPanelPosition});
             this.tsmiView.Name = "tsmiView";
             this.tsmiView.Size = new System.Drawing.Size(44, 20);
@@ -170,10 +207,10 @@
             this.tsmiFloatPanel.Text = "Float Panel";
             this.tsmiFloatPanel.Click += new System.EventHandler(this.TsmiPanelMode_Click);
             // 
-            // toolStripSeparator2
+            // tssPanelMode
             // 
-            this.toolStripSeparator2.Name = "toolStripSeparator2";
-            this.toolStripSeparator2.Size = new System.Drawing.Size(146, 6);
+            this.tssPanelMode.Name = "tssPanelMode";
+            this.tssPanelMode.Size = new System.Drawing.Size(146, 6);
             // 
             // tsmiPanelPosition
             // 
@@ -198,19 +235,19 @@
             this.tsmiPositionBottom.Text = "Bottom";
             this.tsmiPositionBottom.Click += new System.EventHandler(this.TsmiPanelPosition_Click);
             // 
-            // tsStatus
+            // ssStatus
             // 
-            this.tsStatus.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.ssStatus.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.tslblNull,
             this.tslblVersionTitle,
             this.tslblVersionValue,
             this.tslblReleaseDateTitle,
             this.tslblReleaseDateValue});
-            this.tsStatus.Location = new System.Drawing.Point(0, 426);
-            this.tsStatus.Name = "tsStatus";
-            this.tsStatus.Size = new System.Drawing.Size(800, 24);
-            this.tsStatus.TabIndex = 1;
-            this.tsStatus.Text = "statusStrip1";
+            this.ssStatus.Location = new System.Drawing.Point(0, 426);
+            this.ssStatus.Name = "ssStatus";
+            this.ssStatus.Size = new System.Drawing.Size(800, 24);
+            this.ssStatus.TabIndex = 1;
+            this.ssStatus.Text = "statusStrip1";
             // 
             // tslblNull
             // 
@@ -293,7 +330,7 @@
             // 
             // splBody.Panel2
             // 
-            this.splBody.Panel2.Controls.Add(this.pnlInformation);
+            this.splBody.Panel2.Controls.Add(this.tlpInformation);
             this.splBody.Size = new System.Drawing.Size(794, 323);
             this.splBody.SplitterDistance = 305;
             this.splBody.TabIndex = 1;
@@ -309,6 +346,7 @@
             // 
             // splExecute
             // 
+            this.splExecute.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.splExecute.Dock = System.Windows.Forms.DockStyle.Fill;
             this.splExecute.FixedPanel = System.Windows.Forms.FixedPanel.Panel2;
             this.splExecute.Location = new System.Drawing.Point(0, 0);
@@ -326,14 +364,14 @@
             this.splExecute.SplitterDistance = 220;
             this.splExecute.TabIndex = 0;
             // 
-            // rtxIniData
+            // rtxRawData
             // 
             this.rtxRawData.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.rtxRawData.Dock = System.Windows.Forms.DockStyle.Fill;
             this.rtxRawData.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.rtxRawData.Location = new System.Drawing.Point(0, 0);
-            this.rtxRawData.Name = "rtxIniData";
-            this.rtxRawData.Size = new System.Drawing.Size(305, 220);
+            this.rtxRawData.Name = "rtxRawData";
+            this.rtxRawData.Size = new System.Drawing.Size(303, 218);
             this.rtxRawData.TabIndex = 0;
             this.rtxRawData.Text = "";
             // 
@@ -346,49 +384,69 @@
             this.rtxLogBox.Location = new System.Drawing.Point(0, 0);
             this.rtxLogBox.Name = "rtxLogBox";
             this.rtxLogBox.ReadOnly = true;
-            this.rtxLogBox.Size = new System.Drawing.Size(305, 99);
+            this.rtxLogBox.Size = new System.Drawing.Size(303, 97);
             this.rtxLogBox.TabIndex = 0;
             this.rtxLogBox.Text = "";
+            // 
+            // tlpInformation
+            // 
+            this.tlpInformation.CellBorderStyle = System.Windows.Forms.TableLayoutPanelCellBorderStyle.Single;
+            this.tlpInformation.ColumnCount = 1;
+            this.tlpInformation.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpInformation.Controls.Add(this.pnlInformationTools, 0, 0);
+            this.tlpInformation.Controls.Add(this.pnlInformation, 0, 1);
+            this.tlpInformation.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tlpInformation.Location = new System.Drawing.Point(0, 0);
+            this.tlpInformation.Name = "tlpInformation";
+            this.tlpInformation.RowCount = 2;
+            this.tlpInformation.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 54F));
+            this.tlpInformation.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpInformation.Size = new System.Drawing.Size(485, 323);
+            this.tlpInformation.TabIndex = 1;
+            // 
+            // pnlInformationTools
+            // 
+            this.pnlInformationTools.Controls.Add(this.btnCopyAll);
+            this.pnlInformationTools.Controls.Add(this.btnExportAll);
+            this.pnlInformationTools.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pnlInformationTools.Location = new System.Drawing.Point(4, 4);
+            this.pnlInformationTools.Name = "pnlInformationTools";
+            this.pnlInformationTools.Size = new System.Drawing.Size(477, 48);
+            this.pnlInformationTools.TabIndex = 2;
+            // 
+            // btnCopyAll
+            // 
+            this.btnCopyAll.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnCopyAll.Enabled = false;
+            this.btnCopyAll.Location = new System.Drawing.Point(317, 0);
+            this.btnCopyAll.Name = "btnCopyAll";
+            this.btnCopyAll.Size = new System.Drawing.Size(77, 48);
+            this.btnCopyAll.TabIndex = 2;
+            this.btnCopyAll.Text = "Copy All";
+            this.btnCopyAll.UseVisualStyleBackColor = true;
+            this.btnCopyAll.Click += new System.EventHandler(this.BtnCopyAll_Click);
+            // 
+            // btnExportAll
+            // 
+            this.btnExportAll.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnExportAll.Enabled = false;
+            this.btnExportAll.Location = new System.Drawing.Point(400, 0);
+            this.btnExportAll.Name = "btnExportAll";
+            this.btnExportAll.Size = new System.Drawing.Size(77, 48);
+            this.btnExportAll.TabIndex = 1;
+            this.btnExportAll.Text = "Export All";
+            this.btnExportAll.UseVisualStyleBackColor = true;
+            this.btnExportAll.Click += new System.EventHandler(this.BtnExportAll_Click);
             // 
             // pnlInformation
             // 
             this.pnlInformation.AutoScroll = true;
             this.pnlInformation.BackColor = System.Drawing.SystemColors.Control;
             this.pnlInformation.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pnlInformation.Location = new System.Drawing.Point(0, 0);
+            this.pnlInformation.Location = new System.Drawing.Point(4, 59);
             this.pnlInformation.Name = "pnlInformation";
-            this.pnlInformation.Size = new System.Drawing.Size(485, 323);
+            this.pnlInformation.Size = new System.Drawing.Size(477, 260);
             this.pnlInformation.TabIndex = 0;
-            // 
-            // saveToolStripMenuItem
-            // 
-            this.saveToolStripMenuItem.Name = "saveToolStripMenuItem";
-            this.saveToolStripMenuItem.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.S)));
-            this.saveToolStripMenuItem.Size = new System.Drawing.Size(184, 22);
-            this.saveToolStripMenuItem.Text = "&Save";
-            this.saveToolStripMenuItem.Click += new System.EventHandler(this.SaveToolStripMenuItem_Click);
-            // 
-            // saveAsToolStripMenuItem
-            // 
-            this.saveAsToolStripMenuItem.Name = "saveAsToolStripMenuItem";
-            this.saveAsToolStripMenuItem.ShortcutKeys = ((System.Windows.Forms.Keys)(((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Shift) 
-            | System.Windows.Forms.Keys.S)));
-            this.saveAsToolStripMenuItem.Size = new System.Drawing.Size(184, 22);
-            this.saveAsToolStripMenuItem.Text = "Save as";
-            this.saveAsToolStripMenuItem.Click += new System.EventHandler(this.SaveAsToolStripMenuItem_Click);
-            // 
-            // toolStripSeparator1
-            // 
-            this.toolStripSeparator1.Name = "toolStripSeparator1";
-            this.toolStripSeparator1.Size = new System.Drawing.Size(181, 6);
-            // 
-            // exitToolStripMenuItem
-            // 
-            this.exitToolStripMenuItem.Name = "exitToolStripMenuItem";
-            this.exitToolStripMenuItem.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Alt | System.Windows.Forms.Keys.F4)));
-            this.exitToolStripMenuItem.Size = new System.Drawing.Size(184, 22);
-            this.exitToolStripMenuItem.Text = "Exit";
-            this.exitToolStripMenuItem.Click += new System.EventHandler(this.ExitToolStripMenuItem_Click);
             // 
             // GeneratorTool
             // 
@@ -396,14 +454,15 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(800, 450);
             this.Controls.Add(this.tlpMain);
-            this.Controls.Add(this.tsStatus);
+            this.Controls.Add(this.ssStatus);
             this.Controls.Add(this.msMenu);
+            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "GeneratorTool";
             this.Text = "GeneratorTool";
             this.msMenu.ResumeLayout(false);
             this.msMenu.PerformLayout();
-            this.tsStatus.ResumeLayout(false);
-            this.tsStatus.PerformLayout();
+            this.ssStatus.ResumeLayout(false);
+            this.ssStatus.PerformLayout();
             this.tlpMain.ResumeLayout(false);
             this.pnlHead.ResumeLayout(false);
             this.splBody.Panel1.ResumeLayout(false);
@@ -415,6 +474,8 @@
             this.splExecute.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.splExecute)).EndInit();
             this.splExecute.ResumeLayout(false);
+            this.tlpInformation.ResumeLayout(false);
+            this.pnlInformationTools.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -427,7 +488,7 @@
         private System.Windows.Forms.ToolStripMenuItem tsmiPanelPosition;
         private System.Windows.Forms.ToolStripMenuItem tsmiPositionRight;
         private System.Windows.Forms.ToolStripMenuItem tsmiPositionBottom;
-        private System.Windows.Forms.StatusStrip tsStatus;
+        private System.Windows.Forms.StatusStrip ssStatus;
         private System.Windows.Forms.ToolStripStatusLabel tslblNull;
         private System.Windows.Forms.ToolStripStatusLabel tslblVersionTitle;
         private System.Windows.Forms.ToolStripStatusLabel tslblVersionValue;
@@ -439,7 +500,7 @@
         private System.Windows.Forms.SplitContainer splBody;
         private System.Windows.Forms.Panel pnlInformation;
         private System.Windows.Forms.Panel pnlExecuteZone;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
+        private System.Windows.Forms.ToolStripSeparator tssPanelMode;
         private System.Windows.Forms.ToolStripMenuItem tsmiDockPanel;
         private System.Windows.Forms.ToolStripMenuItem tsmiFloatPanel;
         private GroupBoxGenerator.Controls.LineScrollRichTextBox rtxRawData;
@@ -451,9 +512,13 @@
         private System.Windows.Forms.ToolStripMenuItem tsmiUpdate;
         private System.Windows.Forms.SplitContainer splExecute;
         private System.Windows.Forms.RichTextBox rtxLogBox;
-        private System.Windows.Forms.ToolStripMenuItem saveToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem saveAsToolStripMenuItem;
-        private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
-        private System.Windows.Forms.ToolStripMenuItem exitToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem tsmiSave;
+        private System.Windows.Forms.ToolStripMenuItem tsmiSaveAs;
+        private System.Windows.Forms.ToolStripSeparator tssFileExit;
+        private System.Windows.Forms.ToolStripMenuItem tsmiExit;
+        private System.Windows.Forms.TableLayoutPanel tlpInformation;
+        private System.Windows.Forms.Panel pnlInformationTools;
+        private System.Windows.Forms.Button btnCopyAll;
+        private System.Windows.Forms.Button btnExportAll;
     }
 }

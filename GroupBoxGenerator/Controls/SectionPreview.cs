@@ -14,7 +14,7 @@ using System.Windows.Forms;
 namespace GroupBoxGenerator.Controls
 {
     /// <summary>
-    /// 單一 Section 的預覽，附 Edit／Copy／Export。高度隨 GroupBox 內容調整。
+    /// 單一 Section 的預覽，附 Delete／Edit／Copy／Export。高度隨 GroupBox 內容調整。
     /// </summary>
     public partial class SectionPreview : UserControl
     {
@@ -33,6 +33,9 @@ namespace GroupBoxGenerator.Controls
 
         /// <summary>Edit 按 OK 後觸發。</summary>
         public event EventHandler<SectionChangedEventArgs> SectionChanged;
+
+        /// <summary>按下 Delete 時觸發；實際刪除由訂閱端處理。</summary>
+        public event EventHandler DeleteRequested;
 
         /// <summary>目前的 Section。</summary>
         [Browsable(false)]
@@ -105,9 +108,9 @@ namespace GroupBoxGenerator.Controls
                 _content.Dispose();
             }
 
-            ttKeyInfo.RemoveAll();
+            tipKeyInfo.RemoveAll();
             _content = Script != null
-                ? (Control)CustomGroupBoxRenderer.Build(Script, ttKeyInfo)
+                ? (Control)CustomGroupBoxRenderer.Build(Script, tipKeyInfo)
                 : new Label
                 {
                     AutoSize = true,
@@ -148,6 +151,11 @@ namespace GroupBoxGenerator.Controls
             else UpdatePreviewHeight();
         }
 
+        private void BtnDelete_Click(object sender, EventArgs e)
+        {
+            DeleteRequested?.Invoke(this, EventArgs.Empty);
+        }
+
         private void BtnEdit_Click(object sender, EventArgs e)
         {
             using (var form = new SectionSettingDialog(Model, Namespace, BaseName, Log))
@@ -171,7 +179,7 @@ namespace GroupBoxGenerator.Controls
                 return;
             }
 
-            ttCopied.Show("已複製", btnCopy, 0, -28, 1500);
+            tipCopied.Show("已複製", btnCopy, 0, -28, 1500);
             WriteLog("Copied " + Script.Layout.GroupBoxName + " to clipboard");
         }
 
@@ -202,39 +210,75 @@ namespace GroupBoxGenerator.Controls
                     return;
                 }
 
-                var files = new Dictionary<string, string>
-                {
-                    { CodeGenerator.ControlFileName(Script), CodeGenerator.GenerateControl(Script) },
-                    { CodeGenerator.DesignerFileName(Script), CodeGenerator.GenerateDesigner(Script) },
-                    { CodeGenerator.SettingFileName(Script), CodeGenerator.GenerateSetting(Script) },
-                    { CodeGenerator.BinderFileName(Script), CodeGenerator.GenerateBinder(Script) }
-                };
-
-                var directory = Path.Combine(dialog.DirectoryPath, Script.BaseName);
-                if (!ConfirmOverwrite(directory, files.Keys))
+                var directory = ExportDirectory(dialog.DirectoryPath);
+                if (!ConfirmOverwrite(directory, ExportFileNames()))
                 {
                     WriteLog("Export cancelled (overwrite declined)");
                     return;
                 }
 
-                try
-                {
-                    Directory.CreateDirectory(directory);
-                    foreach (var file in files)
-                    {
-                        var path = Path.Combine(directory, file.Key);
-                        File.WriteAllText(path, file.Value, new UTF8Encoding(true));
-                        WriteLog("Wrote " + path);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    WriteLog("ERROR export failed: " + ex.Message);
-                    return;
-                }
+                if (!WriteExportFiles(dialog.DirectoryPath)) return;
             }
 
             WriteLog("Export done");
+        }
+
+        /// <summary>
+        /// 輸出到 <paramref name="parentDirectory"/> 時實際寫入的資料夾（其下以 BaseName 命名）。
+        /// <see cref="Script"/> 不可為 <c>null</c>。
+        /// </summary>
+        public string ExportDirectory(string parentDirectory)
+        {
+            return Path.Combine(parentDirectory, Script.BaseName);
+        }
+
+        /// <summary>
+        /// 匯出會產生的檔名。<see cref="Script"/> 不可為 <c>null</c>。
+        /// </summary>
+        public IList<string> ExportFileNames()
+        {
+            return new[]
+            {
+                CodeGenerator.ControlFileName(Script),
+                CodeGenerator.DesignerFileName(Script),
+                CodeGenerator.SettingFileName(Script),
+                CodeGenerator.BinderFileName(Script)
+            };
+        }
+
+        /// <summary>
+        /// 把四個檔案寫到 <see cref="ExportDirectory"/>，同名檔直接覆寫（覆寫確認由呼叫端負責）。
+        /// <see cref="Script"/> 不可為 <c>null</c>。
+        /// </summary>
+        /// <returns>全部寫入成功時為 <c>true</c>；失敗原因寫入 Log。</returns>
+        public bool WriteExportFiles(string parentDirectory)
+        {
+            var files = new Dictionary<string, string>
+            {
+                { CodeGenerator.ControlFileName(Script), CodeGenerator.GenerateControl(Script) },
+                { CodeGenerator.DesignerFileName(Script), CodeGenerator.GenerateDesigner(Script) },
+                { CodeGenerator.SettingFileName(Script), CodeGenerator.GenerateSetting(Script) },
+                { CodeGenerator.BinderFileName(Script), CodeGenerator.GenerateBinder(Script) }
+            };
+
+            var directory = ExportDirectory(parentDirectory);
+            try
+            {
+                Directory.CreateDirectory(directory);
+                foreach (var file in files)
+                {
+                    var path = Path.Combine(directory, file.Key);
+                    File.WriteAllText(path, file.Value, new UTF8Encoding(true));
+                    WriteLog("Wrote " + path);
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                WriteLog("ERROR export failed: " + ex.Message);
+                return false;
+            }
+
+            return true;
         }
 
         private void WriteLog(string line)

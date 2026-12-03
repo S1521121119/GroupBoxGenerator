@@ -79,7 +79,7 @@ hostCallLogLevel=0
 下一次按 Analysis 會先把底色還原成 `Window`。
 
 失敗時**一併清掉 Script**（`txtScript` 清空、Preview 清空、Save Script 置灰）。既有的 Script 屬於上一份 ini，
-留著會讓 Preview／Copy／Export 對著已經不存在的內容動作。結果 `_model` 與 `_script` 都是 `null`，`tbAnalysisResult` 隨之停用。
+留著會讓 Preview／Copy／Export 對著已經不存在的內容動作。結果 `_model` 與 `_script` 都是 `null`，`tabAnalysisResult` 隨之停用。
 
 **Config 分頁有尚未 Update 的修改時**（第 11 節的 `HasPendingChanges`），按 Analysis 會先跳 `MessageBox`（YesNo、警告圖示）：
 「Config 分頁有尚未 Update 的修改，重新 Analysis 會放棄這些修改。要繼續嗎？」選「否」→ Log `Analysis cancelled (pending changes kept)`，什麼都不動。
@@ -182,11 +182,11 @@ Voltage_PA_min=3.14
 |---|---|---|
 | KeyName | `txtPropKeyName`：TextBox（唯讀，Tab 跳過） | ini 原始 key |
 | Name | `txtPropName`：TextBox | Label 顯示名，對應 `; Name:`。預設為 KeyName 拆詞的結果 |
-| Type | `cboPropType`：ComboBox（`DropDownList`） | Text / Int / Double / Bool / Enum |
+| Type | `cmbPropType`：ComboBox（`DropDownList`） | Text / Int / Double / Bool / Enum |
 | Options | `txtPropOptions`：TextBox（逗號分隔） | 非 Enum 時**隱藏** |
 | Min | `txtPropMin`：TextBox | 非數值型別時**隱藏**。可填 `-Inf` |
 | Max | `txtPropMax`：TextBox | 非數值型別時**隱藏**。可填 `Inf` |
-| Content | 依 Type 切換 | Enum **且 Options 非空**→`cboPropContent`（ComboBox）／Bool→`chkPropContent`（CheckBox）／其餘（Text、Int、Double）→`txtPropContent`（TextBox） |
+| Content | 依 Type 切換 | Enum **且 Options 非空**→`cmbPropContent`（ComboBox）／Bool→`chkPropContent`（CheckBox）／其餘（Text、Int、Double）→`txtPropContent`（TextBox） |
 | Description | `txtPropDescription`：多行 TextBox | 對應 `; Description:`，可多行。高度為單行的 3 倍（66px），帶垂直捲軸；Enter 換行，Tab 照樣跳下一欄 |
 | Visible | `chkPropVisible`：CheckBox | 對應 `; Visible:`，預設 True。False → 該列不畫、不佔位 |
 | ReadOnly | `chkPropReadOnly`：CheckBox | 對應 `; ReadOnly:`，預設 False。勾選 → 唯讀，輸入控制項停用 |
@@ -229,8 +229,8 @@ Voltage_PA_min=3.14
 | 控制項 | 事件 | 寫回 |
 |---|---|---|
 | TextBox（Name／Options／Min／Max／Content／Description） | `TextChanged` | 對應欄位；Min/Max 解析不了時寫回該型別的無界慣例值（紅底照樣擋住 Rendering） |
-| `cboPropType` | `SelectedIndexChanged` | 換型別並重建，見下一小節 |
-| `cboPropContent` | `SelectedIndexChanged` | `Content` |
+| `cmbPropType` | `SelectedIndexChanged` | 換型別並重建，見下一小節 |
+| `cmbPropContent` | `SelectedIndexChanged` | `Content` |
 | CheckBox（Content／Visible／ReadOnly） | `CheckedChanged` | Bool 的 `Content` 寫 `True`／`False`；`Visible`／`ReadOnly` |
 
 程式自己填表時（切換 Key、重建）以 `_suspendEditorEvents` 暫停這些事件，避免把填表當成使用者修改。
@@ -264,7 +264,7 @@ ReadOnly    [ ]
 
 ### 驗證
 
-**每次修改即時驗**：解析不了或不合法的欄位底色轉 **`LightPink`**，滑鼠停在欄位上會以 tooltip（`ttKeyInfo`）顯示錯誤訊息。
+**每次修改即時驗**：解析不了或不合法的欄位底色轉 **`LightPink`**，滑鼠停在欄位上會以 tooltip（`tipKeyInfo`）顯示錯誤訊息。
 錯誤記在 `_fieldErrors`。**離開該欄位（`Leave`）時若仍不合法，Log 一筆**——放在離開而不是 `TextChanged`，
 逐字輸入的中間狀態（例如只打了一個負號）才不會洗版。
 
@@ -769,8 +769,8 @@ Preview 分頁：
 │ └─────────────────────────────────────┘│
 ```
 
-- `tbAnalysisResult` 分頁順序：`tpConfig` / `tpPreview`。
-- `tpConfig` 內的子分頁順序：`tpEditor`（屬性編輯）/ `tpScript`（唯讀 JSON）。
+- `tabAnalysisResult` 分頁順序：`tpgConfig` / `tpgPreview`。
+- `tpgConfig` 內的子分頁順序：`tpgEditor`（屬性編輯）/ `tpgScript`（唯讀 JSON）。
 - 主選單：`File`（Load Script / Save Script）、`View`（版面方向與子面板模式）。
 
 ### 控制項命名
@@ -781,11 +781,12 @@ Preview 分頁：
 
 | 前綴 | 型別 | 前綴 | 型別 |
 |---|---|---|---|
-| `tlp` | TableLayoutPanel | `tp` | TabPage |
-| `pnl` | Panel／FlowLayoutPanel | `spl` | SplitContainer |
-| `tb` | TabControl | `tss` | ToolStripSeparator |
+| `tlp` | TableLayoutPanel | `tpg` | TabPage |
+| `pnl` | Panel | `spl` | SplitContainer |
+| `tab` | TabControl | `tss` | ToolStripSeparator |
 | `txt` | TextBox | `lbl` | Label |
-| `cbo` | ComboBox | `chk` | CheckBox |
+| `cmb` | ComboBox | `chk` | CheckBox |
+| `flp` | FlowLayoutPanel | `tip` | ToolTip |
 
 屬性表的 Label 與編輯控制項一律帶 `Prop` 前綴（`lblPropName`／`txtPropName`），與上方 Section 區的 `lblBaseName`／`txtBaseName` 分開，
 也不會讓 `txtPropName` 被誤看成 Section 名稱。
@@ -803,33 +804,33 @@ tlpMain
    ├─ pnlExecuteZone
    │  └─ splWorkspace                        左＝來源，右＝結果
    │     ├─ tlpSource                        第 0 列工具列（35px），第 1 列 ini 文字
-   │     │  ├─ pnlSourceTools ─ btnAnalysis
+   │     │  ├─ flpSourceTools ─ btnAnalysis
    │     │  └─ txtTextContent                ini 原文，可編輯；Update 反寫回這裡
-   │     └─ tbAnalysisResult                 有 model 或 Script 才啟用（第 11 節）
-   │        ├─ tpConfig ─ tlpConfigPage                              第 0 列子分頁，第 1 列工具列（35px）
-   │        │             ├─ tbConfigView
-   │        │             │  ├─ tpEditor ─ tlpConfigBody ─ (Section/Namespace/BaseName/Comment)
+   │     └─ tabAnalysisResult                 有 model 或 Script 才啟用（第 11 節）
+   │        ├─ tpgConfig ─ tlpConfigPage                              第 0 列子分頁，第 1 列工具列（35px）
+   │        │             ├─ tabConfigView
+   │        │             │  ├─ tpgEditor ─ tlpConfigBody ─ (Section/Namespace/BaseName/Comment)
    │        │             │  │                           └─ tlpKeyProperty ─ lstKeyList / pnlValueProperty ─ tlpValueProperty
-   │        │             │  │                                lblPropXxx + txtPropKeyName / txtPropName / cboPropType / txtPropOptions
-   │        │             │  │                                / txtPropMin / txtPropMax / pnlPropContent（txtPropContent／cboPropContent／chkPropContent）
+   │        │             │  │                                lblPropXxx + txtPropKeyName / txtPropName / cmbPropType / txtPropOptions
+   │        │             │  │                                / txtPropMin / txtPropMax / pnlPropContent（txtPropContent／cmbPropContent／chkPropContent）
    │        │             │  │                                / txtPropDescription / chkPropVisible / chkPropReadOnly
-   │        │             │  └─ tpScript ─ txtScript
-   │        │             └─ pnlConfigTools ─ btnUpdate              （靠右）
-   │        └─ tpPreview ─ tlpPreviewBody                            第 0 列兩欄工具列，第 1 列跨欄
-   │                      ├─ pnlPreviewTools ─ btnCopy              （左）
-   │                      ├─ pnlExportTools ─ btnExport              （右）
+   │        │             │  └─ tpgScript ─ txtScript
+   │        │             └─ flpConfigTools ─ btnUpdate              （靠右）
+   │        └─ tpgPreview ─ tlpPreviewBody                            第 0 列兩欄工具列，第 1 列跨欄
+   │                      ├─ flpPreviewTools ─ btnCopy              （左）
+   │                      ├─ flpExportTools ─ btnExport              （右）
    │                      └─ pnlPreview      ← GroupBox 畫在這裡
    └─ pnlInformation ─ rtxLogBox
 ```
 
 分頁內部的版面容器叫 `tlpConfigBody` / `tlpPreviewBody` 而不是 `tlpConfig` / `tlpPreview`——
-後者與分頁本身的 `tpConfig` / `tpPreview` 只差一個字母，讀起來太容易看錯。
+後者與分頁本身的 `tpgConfig` / `tpgPreview` 只差一兩個字母，讀起來太容易看錯。
 
 `Preview` 分頁自己帶一條工具列，`btnCopy`（左）與 `btnExport`（右）都放在那裡：它們處理的就是下方
 `pnlPreview` 裡看到的那個 GroupBox，擺在一起比擺在共用動作列上直觀。`btnUpdate` 則放在 Config 分頁底部，
 它套用的是上方屬性表的內容。
 
-`tpConfig` 的外層容器叫 `tlpConfigPage`、子分頁的 TabControl 叫 `tbConfigView`，同樣是為了不跟 `tpConfig` / `tlpConfigBody` 混淆。
+`tpgConfig` 的外層容器叫 `tlpConfigPage`、子分頁的 TabControl 叫 `tabConfigView`，同樣是為了不跟 `tpgConfig` / `tlpConfigBody` 混淆。
 
 功能表的兩條分隔線依「它隔開了什麼」命名：`tssOrientation`（其後是版面方向）、
 `tssSubPanelMode`（其後是子面板模式）。
@@ -901,7 +902,7 @@ retry = 3
 - 尚無 Script → 擋下並 Log `ERROR no script; press Analysis or load a script first`。
 - 剪貼簿被別的行程鎖住（`ExternalException`）等失敗 → Log `ERROR copy failed: ...`，不讓程式掛掉。
 - **只讀 Script**，不去撈 Preview 分頁上那個活的實例——Script 才是唯一真相。
-- 氣泡提示用**獨立**的 `ttCopied`（`IsBalloon = true`）。不能直接改 `ttKeyInfo`，那會連帶把 Label 的
+- 氣泡提示用**獨立**的 `tipCopied`（`IsBalloon = true`）。不能直接改 `tipKeyInfo`，那會連帶把 Label 的
   tooltip 也變成氣泡。
 
 ### 剪貼簿格式
@@ -963,13 +964,13 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 
 | 控制項 | 啟用條件 |
 |---|---|
-| `tbAnalysisResult` | `_model != null` **或** `_script != null` |
+| `tabAnalysisResult` | `_model != null` **或** `_script != null` |
 | `btnAnalysis` | `txtTextContent` 與上一次 Analysis／Update 時的內容**不同** |
 | `btnUpdate` | 有 model，且下列任一成立：<br>• `_awaitingFirstUpdate`：Analysis 成功後尚未 Update 過<br>• `HasPendingChanges()`：model 反寫的 ini 文字（含 Section 註解）、`Namespace`、`BaseName` 任一與基準不同 |
 
 狀態走一遍：
 
-| 時機 | tbAnalysisResult | btnAnalysis | btnUpdate |
+| 時機 | tabAnalysisResult | btnAnalysis | btnUpdate |
 |---|---|---|---|
 | 剛啟動（`txtTextContent` 空白） | 停用 | 停用 | 停用 |
 | 在 `txtTextContent` 貼入 ini | 停用 | **可用** | 停用 |
@@ -1059,7 +1060,7 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 | 紅底與 btnUpdate | 照樣可用，按下才擋 | 按下去會在 Log 說明為什麼被擋 |
 | 有未 Update 的修改時按 Analysis | 先跳 YesNo 確認 | 避免誤丟修改 |
 | Analysis 失敗時的 Script | 清掉（Preview／Copy／Export 一起失效） | 不對著上一份 ini 的內容動作 |
-| 只 Load Script 時的 tbAnalysisResult | 有 model **或** Script 就啟用 | Load 後仍能 Preview／Copy／Export |
+| 只 Load Script 時的 tabAnalysisResult | 有 model **或** Script 就啟用 | Load 後仍能 Preview／Copy／Export |
 | Load／Save Script | 主選單 `File` | 檔案操作集中在選單 |
 | Script 顯示位置 | Config 分頁內的子分頁（Editor／Script） | 與產生它的屬性編輯畫面相鄰 |
 | Export 按鈕位置 | Preview 分頁工具列右側 | 與它輸出的 GroupBox 放在一起 |
@@ -1068,6 +1069,6 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 | Copy 的序列化 | 開離線 `DesignSurface` 當主機 | 沒有主機時屬性不會被序列化 |
 | Copy 的控制項來源 | `GroupBoxRenderer` 畫範本再抄屬性 | Preview 與 Copy 保證一致，不維護第二套建構邏輯 |
 | Copy 抄哪些屬性 | 有序白名單 | 不會搬走 `Font` 這類不該跟著跑的屬性 |
-| 已複製提示 | 獨立的 `ttCopied` 氣泡 | 不影響 Label 的 tooltip |
+| 已複製提示 | 獨立的 `tipCopied` 氣泡 | 不影響 Label 的 tooltip |
 | 控制項命名 | 一律取有意義的名字，欄位名與 `Name` 字串一致 | 版面靠名字讀 |
 | 發佈形式 | Costura 內嵌成單一 exe | 只需複製一個檔案 |
