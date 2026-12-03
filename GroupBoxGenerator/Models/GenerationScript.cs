@@ -126,9 +126,7 @@ namespace GroupBoxGenerator.Models
         public int LabelHeight { get; set; }
 
         /// <summary>
-        /// 列與列之間的距離（<c>Margin</c> 上緣加下緣）。
-        /// 實際列距 = 上一列控制項的高度 + 本值，因此各列間距會隨控制項型別浮動。
-        /// </summary>
+        /// 相鄰兩列 Label 之間的空隙。列距 = <c>LabelHeight</c> + 本值，整個 GroupBox 固定。        /// </summary>
         public int RowMargin { get; set; }
 
         /// <summary>第一列控制項距離內容區頂端的距離。</summary>

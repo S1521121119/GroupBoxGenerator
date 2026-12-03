@@ -109,6 +109,18 @@ namespace GroupBoxGenerator.Models
             Visible = true;
             ReadOnly = false;
         }
+
+        /// <summary>
+        /// 深拷貝。
+        /// </summary>
+        public KeyModel Clone()
+        {
+            var clone = (KeyModel)MemberwiseClone();
+            clone.Options = new List<string>(Options);
+            clone.OptionDescriptions = new Dictionary<string, string>(OptionDescriptions,
+                (OptionDescriptions as Dictionary<string, string>)?.Comparer);
+            return clone;
+        }
     }
 
     /// <summary>
@@ -133,6 +145,16 @@ namespace GroupBoxGenerator.Models
             Name = string.Empty;
             Comment = string.Empty;
             Keys = new List<KeyModel>();
+        }
+
+        /// <summary>
+        /// 深拷貝。
+        /// </summary>
+        public SectionModel Clone()
+        {
+            var clone = new SectionModel { Name = Name, Comment = Comment };
+            foreach (var key in Keys) clone.Keys.Add(key.Clone());
+            return clone;
         }
     }
 }

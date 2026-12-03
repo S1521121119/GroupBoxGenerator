@@ -1,5 +1,6 @@
 ﻿using GroupBoxGenerator.Models;
 using GroupBoxGenerator.Output;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -29,16 +30,16 @@ namespace GroupBoxGenerator.Scripting
         public const int LabelHeight = 26;
 
         /// <summary>
-        /// 列與列之間的距離，等於 WinForms 預設 <c>Margin(3,3,3,3)</c> 的上緣加下緣。
-        /// <para>
-        /// 列距不是固定值：下一列的頂端 = 上一列頂端 + <b>上一列控制項的自然高度</b> + 本常數。
-        /// 因為 TextBox 與 ComboBox 的高度不同，實際列距會在 26～28 之間浮動。
-        /// </para>
+        /// 相鄰兩列 Label 頂端的最小距離。各型別控制項高度不同，列距仍固定；
+        /// 字型大到放不下時才依 <see cref="MeasureRowPitch"/> 加大。
         /// </summary>
-        public const int RowMargin = 6;
+        public const int MinRowPitch = 28;
+
+        /// <summary>列距至少要比最高的控制項多出的空隙。</summary>
+        public const int MinCtrlGap = 4;
 
         /// <summary>
-        /// 第一列控制項距離內容區頂端的距離，取 <c>Margin.Top</c>。
+        /// 第一列距離內容區頂端的距離，取 <c>Margin.Top</c>。
         /// <para>
         /// 上緣刻意用 3 而非 <see cref="Pad"/>：內容區頂端已經在標題帶之下
         /// （見 <see cref="MeasureContentTop"/>），再留 10px 會讓標題與第一列之間過鬆。
@@ -119,6 +120,25 @@ namespace GroupBoxGenerator.Scripting
         }
 
         /// <summary>
+        /// 依最高的控制項決定整個 GroupBox 共用的列距。
+        /// </summary>
+        /// <param name="maxCtrlHeight">所有可見列中最高的控制項高度。</param>
+        public static int MeasureRowPitch(int maxCtrlHeight)
+        {
+            return Math.Max(MinRowPitch, maxCtrlHeight + MinCtrlGap);
+        }
+
+        /// <summary>
+        /// 取第一列 Label 的 Y 座標。比 Label 高的控制項會往上超出，需要多讓出那一段。
+        /// </summary>
+        /// <param name="contentTop">內容區頂端 Y。</param>
+        /// <param name="maxCtrlHeight">所有可見列中最高的控制項高度。</param>
+        public static int FirstLabelTop(int contentTop, int maxCtrlHeight)
+        {
+            return contentTop + TopMargin - 2 + Math.Max(0, (maxCtrlHeight - LabelHeight + 1) / 2);
+        }
+
+        /// <summary>
         /// 取輸入控制項那一欄的 X 座標。
         /// </summary>
         public static int CtrlLeft(int labelWidth)
@@ -127,13 +147,13 @@ namespace GroupBoxGenerator.Scripting
         }
 
         /// <summary>
-        /// 取 Label 的 Y 座標，讓 Label 與同一列的控制項共用中線。
+        /// 取控制項的 Y 座標，讓它與同一列的 Label 共用中線。
         /// </summary>
-        /// <param name="ctrlTop">同一列控制項的頂端 Y。</param>
+        /// <param name="labelTop">同一列 Label 的頂端 Y。</param>
         /// <param name="ctrlHeight">同一列控制項的高度。</param>
-        public static int LabelTop(int ctrlTop, int ctrlHeight)
+        public static int CtrlTop(int labelTop, int ctrlHeight)
         {
-            return ctrlTop + ctrlHeight / 2 - LabelHeight / 2;
+            return labelTop + LabelHeight / 2 - ctrlHeight / 2;
         }
 
         /// <summary>

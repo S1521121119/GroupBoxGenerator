@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 namespace GroupBoxGenerator.Ini
 {
     /// <summary>
-    /// 把 ini 文字解析成 <see cref="SectionModel"/>。只取第一個 Section，其餘以警告回報。
+    /// 把 ini 文字解析成 <see cref="SectionModel"/>。<see cref="Parse"/> 只取第一個 Section，<see cref="ParseAll"/> 取全部。
     /// </summary>
     public static class IniAnalyzer
     {
@@ -41,6 +41,41 @@ namespace GroupBoxGenerator.Ini
         {
             warnings = new List<string>();
 
+            var data = ParseData(iniText, warnings);
+            if (data == null) return null;
+
+            var sections = data.Sections.ToList();
+            for (var i = 1; i < sections.Count; i++)
+            {
+                warnings.Add("WARN ignored section: " + sections[i].SectionName);
+            }
+
+            return BuildSection(sections[0], warnings);
+        }
+
+        /// <summary>
+        /// 解析 ini 文字的所有 Section。解析錯誤寫進 <paramref name="warnings"/>，不擲例外。
+        /// </summary>
+        /// <param name="iniText">ini 原始文字。</param>
+        /// <param name="warnings">回傳過程中產生的警告訊息，呼叫端負責寫 Log。</param>
+        /// <returns>依 ini 順序的分析結果；沒有任何 Section 時回傳空清單。</returns>
+        public static IList<SectionModel> ParseAll(string iniText, out IList<string> warnings)
+        {
+            warnings = new List<string>();
+
+            var result = new List<SectionModel>();
+            var data = ParseData(iniText, warnings);
+            if (data == null) return result;
+
+            foreach (var section in data.Sections) result.Add(BuildSection(section, warnings));
+            return result;
+        }
+
+        /// <summary>
+        /// 跑 ini parser。解析失敗或沒有任何 Section 時寫警告並回傳 <c>null</c>。
+        /// </summary>
+        private static IniData ParseData(string iniText, IList<string> warnings)
+        {
             var parser = new IniDataParser();
             parser.Configuration.ThrowExceptionsOnError = false;
             parser.Configuration.SkipInvalidLines = true;
@@ -70,13 +105,7 @@ namespace GroupBoxGenerator.Ini
                 return null;
             }
 
-            var sections = data.Sections.ToList();
-            for (var i = 1; i < sections.Count; i++)
-            {
-                warnings.Add("WARN ignored section: " + sections[i].SectionName);
-            }
-
-            return BuildSection(sections[0], warnings);
+            return data;
         }
 
         /// <summary>

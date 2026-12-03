@@ -59,10 +59,20 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="GeneratorTool.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="GeneratorTool.Designer.cs">
+      <DependentUpon>GeneratorTool.cs</DependentUpon>
+    </Compile>
     <Compile Include="Output\ClipboardExporter.cs" />
     <Compile Include="Output\CodeGenerator.cs" />
     <Compile Include="Controls\FolderSelectDialog.cs" />
+    <Compile Include="Controls\LineScrollRichTextBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Ini\IniCommentFormat.cs" />
+    <Compile Include="Ini\IniSectionText.cs" />
     <Compile Include="Ini\IniWriter.cs" />
     <Compile Include="Models\KindRules.cs" />
     <Compile Include="Models\GenerationScript.cs" />
@@ -73,16 +83,37 @@
     <Compile Include="Scripting\ScriptBuilder.cs" />
     <Compile Include="Scripting\ScriptValidator.cs" />
     <Compile Include="Models\SectionModel.cs" />
-    <Compile Include="MainForm.cs">
+    <Compile Include="Obsoletes\MainForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="MainForm.Designer.cs">
+    <Compile Include="Obsoletes\MainForm.Designer.cs">
       <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Scripting\ScriptSerializer.cs" />
-    <EmbeddedResource Include="MainForm.resx">
+    <Compile Include="Controls\SectionPreview.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\SectionPreview.Designer.cs">
+      <DependentUpon>SectionPreview.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\SectionSetting.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\SectionSetting.Designer.cs">
+      <DependentUpon>SectionSetting.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\SectionSettingDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Dialogs\SectionSettingDialog.Designer.cs">
+      <DependentUpon>SectionSettingDialog.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="GeneratorTool.resx">
+      <DependentUpon>GeneratorTool.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Obsoletes\MainForm.resx">
       <DependentUpon>MainForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
@@ -94,6 +125,15 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
+    <EmbeddedResource Include="Controls\SectionPreview.resx">
+      <DependentUpon>SectionPreview.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Controls\SectionSetting.resx">
+      <DependentUpon>SectionSetting.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Dialogs\SectionSettingDialog.resx">
+      <DependentUpon>SectionSettingDialog.cs</DependentUpon>
+    </EmbeddedResource>
     <None Include="docs\GroupBoxStyleGuide.md" />
     <None Include="docs\IniComment.md" />
     <None Include="packages.config" />

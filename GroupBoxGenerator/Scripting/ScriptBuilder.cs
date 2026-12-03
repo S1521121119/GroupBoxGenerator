@@ -109,13 +109,24 @@ namespace GroupBoxGenerator.Scripting
             var contentTop = LayoutMetrics.MeasureContentTop(labelFont);
             var ctrlLeft = LayoutMetrics.CtrlLeft(labelWidth);
 
-            // 逐列往下堆：下一列的頂端由「上一列控制項的自然高度」決定，因此列距不是定值。
-            var ctrlTop = contentTop + LayoutMetrics.TopMargin;
-            var lastCtrlBottom = ctrlTop;
+            var heights = script.Fields
+                .Select(x => LayoutMetrics.NaturalHeight(ParseKind(x.Kind), labelFont))
+                .ToList();
+            var maxHeight = script.Fields
+                .Select((x, i) => x.Visible ? heights[i] : 0)
+                .DefaultIfEmpty(0)
+                .Max();
 
-            foreach (var field in script.Fields)
+            // Label 以固定列距往下排，控制項再對齊同列 Label 的中線。
+            var rowPitch = LayoutMetrics.MeasureRowPitch(maxHeight);
+            var labelTop = LayoutMetrics.FirstLabelTop(contentTop, maxHeight);
+            var lastCtrlBottom = labelTop;
+
+            for (var i = 0; i < script.Fields.Count; i++)
             {
-                var ctrlHeight = LayoutMetrics.NaturalHeight(ParseKind(field.Kind), labelFont);
+                var field = script.Fields[i];
+                var ctrlHeight = heights[i];
+                var ctrlTop = LayoutMetrics.CtrlTop(labelTop, ctrlHeight);
 
                 field.ControlBounds = new ScriptBounds
                 {
@@ -128,7 +139,7 @@ namespace GroupBoxGenerator.Scripting
                 field.LabelBounds = new ScriptBounds
                 {
                     X = LayoutMetrics.Pad,
-                    Y = LayoutMetrics.LabelTop(ctrlTop, ctrlHeight),
+                    Y = labelTop,
                     Width = labelWidth,
                     Height = LayoutMetrics.LabelHeight
                 };
@@ -136,7 +147,7 @@ namespace GroupBoxGenerator.Scripting
                 if (!field.Visible) continue;
 
                 lastCtrlBottom = ctrlTop + ctrlHeight;
-                ctrlTop = lastCtrlBottom + LayoutMetrics.RowMargin;
+                labelTop += rowPitch;
             }
 
             var groupBoxSize = LayoutMetrics.MeasureGroupBox(labelWidth, lastCtrlBottom);
@@ -147,7 +158,7 @@ namespace GroupBoxGenerator.Scripting
                 LabelGap = LayoutMetrics.LabelGap,
                 CtrlWidth = LayoutMetrics.CtrlWidth,
                 LabelHeight = LayoutMetrics.LabelHeight,
-                RowMargin = LayoutMetrics.RowMargin,
+                RowMargin = rowPitch - LayoutMetrics.LabelHeight,
                 TopMargin = LayoutMetrics.TopMargin,
                 ContentTop = contentTop,
                 LabelWidth = labelWidth,
