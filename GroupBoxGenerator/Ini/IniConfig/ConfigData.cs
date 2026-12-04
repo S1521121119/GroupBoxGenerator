@@ -9,6 +9,7 @@
 //  ----------      ----------      ----------------        -------------------------------------------------------------------
 //  2026-11-26      0.00.001        Jeff.WK.Lin             Create
 //  2026-12-04      0.00.002        Jeff.WK.Lin             Add parse options, Clone and ConvertTo
+//  2026-12-04      0.00.003        Jeff.WK.Lin             Allow Option block for Bool
 //
 //=============================================================================================================================
 
@@ -83,7 +84,7 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
 
         /// <summary>
         /// 把這個 Key 寫成結構化註解行，<b>不含</b> <c>;</c> 前綴（如 <c>" Name: X"</c>、<c>"   ..."</c>）。
-        /// 區塊順序固定：Name → Description → Type（含 Bool 值說明）→ Option → Min → Max → Visible → ReadOnly。
+        /// 區塊順序固定：Name → Description → Type → Option → Min → Max → Visible → ReadOnly。
         /// </summary>
         /// <returns>註解行，順序即輸出順序。</returns>
         public IList<string> ToCommentLines()
@@ -168,7 +169,7 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         }
 
         /// <summary>
-        /// 子類別寫出 <c>Type</c> 行之後的內容：Bool 的值說明、Enum 的 <c>Option</c>、數值的 <c>Min</c>／<c>Max</c>。
+        /// 子類別寫出 <c>Type</c> 行之後的內容：Bool／Enum 的 <c>Option</c>、數值的 <c>Min</c>／<c>Max</c>。
         /// </summary>
         /// <param name="lines">要附加的註解行（不含 <c>;</c>）。</param>
         protected virtual void WriteTypeDetails(IList<string> lines)
@@ -274,8 +275,8 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
             if (TryReadFlag(blocks, "Visible", warnings, out bool flag)) item.Visible = flag;
             if (TryReadFlag(blocks, "ReadOnly", warnings, out flag)) item.ReadOnly = flag;
 
-            if (kind != ConfigKind.Enum && blocks.Contains("Option"))
-                warnings.Add(string.Format("Option block is only for Enum, ignored for {0}", kind));
+            if (kind != ConfigKind.Enum && kind != ConfigKind.Bool && blocks.Contains("Option"))
+                warnings.Add(string.Format("Option block is only for Enum/Bool, ignored for {0}", kind));
 
             if (kind != ConfigKind.Int && kind != ConfigKind.Double)
             {
@@ -286,11 +287,8 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
                 }
             }
 
-            if (kind != ConfigKind.Bool)
-            {
-                if (blocks.TryGet("Type", out string typeBlock) && ConfigCommentCodec.SplitLines(typeBlock).Count > 1)
-                    warnings.Add(string.Format("extra lines after 'Type: {0}' are ignored", kind));
-            }
+            if (blocks.TryGet("Type", out string typeBlock) && ConfigCommentCodec.SplitLines(typeBlock).Count > 1)
+                warnings.Add(string.Format("extra lines after 'Type: {0}' are ignored", kind));
 
             return item;
         }

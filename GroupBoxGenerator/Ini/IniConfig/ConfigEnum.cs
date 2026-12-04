@@ -9,6 +9,7 @@
 //  ----------      ----------      ----------------        -------------------------------------------------------------------
 //  2026-11-26      0.00.001        Jeff.WK.Lin             Create
 //  2026-12-04      0.00.002        Jeff.WK.Lin             Add deep Clone, support using current value as default
+//  2026-12-04      0.00.003        Jeff.WK.Lin             Use shared Option block read/write
 //
 //=============================================================================================================================
 
@@ -109,8 +110,7 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         {
             if (Options.Count == 0) return;
 
-            lines.Add(" Option: {" + string.Join("|", Options.Select(x => x.Value)) + "}");
-            ConfigCommentCodec.EmitValueLines(Options.Select(x => x.Value).ToList(), value =>
+            ConfigCommentCodec.EmitOptionBlock(Options.Select(x => x.Value).ToList(), value =>
             {
                 var option = FindExact(value);
                 return ConfigCommentCodec.WithDefaultMark(option.Description,
@@ -129,17 +129,7 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
 
             var values = new List<string>();
             var descriptions = new List<KeyValuePair<string, string>>();
-            foreach (var line in ConfigCommentCodec.SplitLines(block))
-            {
-                if (ConfigCommentCodec.TryParseOptionList(line, values)) continue;
-
-                if (ConfigCommentCodec.TryParseValueLine(line, out string value, out string description))
-                    descriptions.Add(new KeyValuePair<string, string>(value, description));
-                else
-                    warnings.Add(string.Format("unexpected line in Option block: '{0}'", line));
-            }
-
-            if (values.Count == 0) warnings.Add("Option block has no {a|b|c} list");
+            ConfigCommentCodec.ReadOptionBlock(block, values, descriptions, warnings);
             foreach (var value in values) Options.Add(new ConfigOption(value, string.Empty));
 
             foreach (var pair in descriptions)

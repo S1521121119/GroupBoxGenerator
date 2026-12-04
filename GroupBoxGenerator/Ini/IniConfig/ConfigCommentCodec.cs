@@ -8,6 +8,7 @@
 //  when            ver             who                     what, where, why
 //  ----------      ----------      ----------------        -------------------------------------------------------------------
 //  2026-11-26      0.00.001        Jeff.WK.Lin             Create
+//  2026-12-04      0.00.002        Jeff.WK.Lin             Share Option block read/write between Bool and Enum
 //
 //=============================================================================================================================
 
@@ -32,8 +33,8 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         /// <summary>預設值標記，標在逐值說明文字的最前面，如 <c>One : (*)One stop bit.</c>。</summary>
         internal const string DefaultMark = "(*)";
 
-        /// <summary>Bool 逐值說明的值與輸出順序（<c>false</c> 在前）。</summary>
-        internal static readonly string[] BoolValues = { "false", "true" };
+        /// <summary>Bool 的候選值與輸出順序（<c>true</c> 在前）。</summary>
+        internal static readonly string[] BoolValues = { "true", "false" };
 
         /// <summary>規範定義的八個區塊標頭。</summary>
         private static readonly string[] _headerNames =
@@ -150,12 +151,34 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         }
 
         /// <summary>
-        /// 從 <c>Option</c> 區塊的一行抓出 <c>{a|b|c}</c> 候選值。
+        /// 把 <c>Option</c> 區塊拆成候選值清單與逐項說明（候選值 → 說明，順序即書寫順序）。
+        /// 認不出來的行記進 <paramref name="warnings"/>。
         /// </summary>
-        /// <returns>該行含大括號時回傳 <c>true</c>（即使大括號內是空的）。</returns>
+        internal static void ReadOptionBlock(string block, IList<string> values,
+            IList<KeyValuePair<string, string>> descriptions, IList<string> warnings)
+        {
+            foreach (var line in SplitLines(block))
+            {
+                if (TryParseOptionList(line, values)) continue;
+
+                if (TryParseValueLine(line, out string value, out string description))
+                    descriptions.Add(new KeyValuePair<string, string>(value, description));
+                else
+                    warnings.Add(string.Format("unexpected line in Option block: '{0}'", line));
+            }
+
+            if (values.Count == 0) warnings.Add("Option block has no {a|b|c} list");
+        }
+
+        /// <summary>
+        /// 從 <c>Option</c> 區塊的一行抓出 <c>{a|b|c}</c> 候選值。只有以 <c>{</c> 開頭的行是候選清單，
+        /// 說明文字裡的大括號不算。
+        /// </summary>
+        /// <returns>該行是候選清單時回傳 <c>true</c>（即使大括號內是空的）。</returns>
         internal static bool TryParseOptionList(string line, IList<string> options)
         {
-            var match = _optionPattern.Match(line);
+            var match = _optionPattern.Match(line.Trim());
+            if (match.Success && match.Index != 0) return false;
             if (!match.Success) return false;
 
             foreach (var raw in match.Groups[1].Value.Split('|'))
@@ -201,10 +224,13 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         }
 
         /// <summary>
-        /// 寫出逐值說明行（<c>值 : 說明</c>）。冒號垂直對齊：值補空白到最長那一個，再空一格接冒號。
+        /// 寫出 <c>Option</c> 區塊：<c>Option: {a|b|c}</c> 與逐值說明行（<c>值 : 說明</c>）。
+        /// 冒號垂直對齊：值補空白到最長那一個，再空一格接冒號。
         /// </summary>
-        internal static void EmitValueLines(IList<string> values, Func<string, string> describe, IList<string> lines)
+        internal static void EmitOptionBlock(IList<string> values, Func<string, string> describe, IList<string> lines)
         {
+            lines.Add(" Option: {" + string.Join("|", values) + "}");
+
             var width = 0;
             foreach (var value in values) width = Math.Max(width, value.Length);
 

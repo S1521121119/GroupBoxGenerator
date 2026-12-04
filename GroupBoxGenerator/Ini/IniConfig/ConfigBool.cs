@@ -9,6 +9,7 @@
 //  ----------      ----------      ----------------        -------------------------------------------------------------------
 //  2026-11-26      0.00.001        Jeff.WK.Lin             Create
 //  2026-12-04      0.00.002        Jeff.WK.Lin             Support using current value as default
+//  2026-12-04      0.00.003        Jeff.WK.Lin             Describe values under Option: {true|false}
 //
 //=============================================================================================================================
 
@@ -24,7 +25,7 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
     /// 與 <c>IniFile</c> 的行為一致。
     /// </para>
     /// <para>
-    /// 不寫 <c>Option</c>；兩個值的說明寫在 <c>Type: Bool</c> 之後（<c>false</c> 在前），預設值以 <c>(*)</c> 標在說明前面。
+    /// 兩個值的說明寫在 <c>; Option: {true|false}</c> 之下（<c>true</c> 在前），預設值以 <c>(*)</c> 標在說明前面。
     /// </para>
     /// </summary>
     public class ConfigBool : ConfigData<bool>
@@ -89,7 +90,7 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         /// <inheritdoc/>
         protected override void WriteTypeDetails(IList<string> lines)
         {
-            ConfigCommentCodec.EmitValueLines(ConfigCommentCodec.BoolValues, value =>
+            ConfigCommentCodec.EmitOptionBlock(ConfigCommentCodec.BoolValues, value =>
             {
                 var flag = value == "true";
                 var description = flag ? TrueDescription : FalseDescription;
@@ -100,27 +101,34 @@ namespace AggregateUtilityCore.UtilityFiles.IniConfig
         /// <inheritdoc/>
         internal override void ReadTypeDetails(ConfigCommentBlocks blocks, IList<string> warnings)
         {
-            if (!blocks.TryGet("Type", out string typeBlock)) return;
+            if (!blocks.TryGet("Option", out string block)) return;
 
-            var lines = ConfigCommentCodec.SplitLines(typeBlock);
-            for (var i = 1; i < lines.Count; i++)
+            var values = new List<string>();
+            var descriptions = new List<KeyValuePair<string, string>>();
+            ConfigCommentCodec.ReadOptionBlock(block, values, descriptions, warnings);
+
+            if (values.Count > 0 && !new HashSet<string>(values, StringComparer.OrdinalIgnoreCase)
+                    .SetEquals(ConfigCommentCodec.BoolValues))
+                warnings.Add("Bool Option list must be {true|false}");
+
+            foreach (var pair in descriptions)
             {
-                if (!ConfigCommentCodec.TryParseValueLine(lines[i], out string value, out string description)
-                    || Array.IndexOf(ConfigCommentCodec.BoolValues, value.ToLowerInvariant()) < 0)
+                var value = pair.Key.ToLowerInvariant();
+                if (Array.IndexOf(ConfigCommentCodec.BoolValues, value) < 0)
                 {
-                    warnings.Add(string.Format("unexpected line in Bool Type block: '{0}'", lines[i]));
+                    warnings.Add(string.Format("description for unknown option '{0}'", pair.Key));
                     continue;
                 }
 
-                var flag = value.ToLowerInvariant() == "true";
-                description = ConfigCommentCodec.StripDefaultMark(description, out bool isDefault);
+                var flag = value == "true";
+                var description = ConfigCommentCodec.StripDefaultMark(pair.Value, out bool isDefault);
 
                 if (flag) TrueDescription = description;
                 else FalseDescription = description;
 
                 if (!isDefault) continue;
                 if (Default.HasValue && Default.Value != flag)
-                    warnings.Add("both 'false' and 'true' are marked as default (*)");
+                    warnings.Add("both 'true' and 'false' are marked as default (*)");
                 Default = flag;
             }
         }

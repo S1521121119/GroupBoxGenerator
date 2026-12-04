@@ -73,7 +73,7 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 | `Name` | 這個 key 給人看的顯示名稱 | **必寫**，且必須是第一個區塊 |
 | `Description` | 說明文字，可多行 | 有話要說就寫 |
 | `Type` | 值的資料型別 | **必寫** |
-| `Option` | 可選值清單與逐項說明 | 只有 `Type: Enum` 需要 |
+| `Option` | 可選值清單與逐項說明 | 只有 `Type: Enum` 或 `Bool` 需要 |
 | `Min` / `Max` | 數值上下限 | 只有 `Type: Int` 或 `Double` 需要，且真的有限制才寫 |
 | `Visible` | 是否呈現給使用者，預設 `True` | 只有不顯示時才寫 `; Visible: False` |
 | `ReadOnly` | 是否唯讀：使用者看得到但改不了，預設 `False` | 只有唯讀時才寫 `; ReadOnly: True` |
@@ -141,21 +141,9 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
 | `Enum` | 幾個固定字串擇一，如 `mock` | 需要搭配 `Option` |
 
 - 寫了無法辨識的字（例如 `; Type: Integer`、`; Type: String`）不會報錯，但也不會生效。
-- **`Type: Bool` 不寫 `Option`**。兩個值各代表什麼行為，在 `Type: Bool` 之後逐行寫 `false :`、`true :`（`false` 在前），預設值和 Enum 一樣以 `(*)` 標在說明文字前面：
+- **`Type: Bool` 要配 `Option: {true|false}`**，寫法見 4.4。
 
-  ```ini
-  ; Name: Enable Trace
-  ; Description:
-  ;   Whether to output trace messages.
-  ; Type: Bool
-  ;   false : (*)No output.
-  ;   true  : Output.
-  enableTrace=false
-  ```
-
-  ⚠️ 上例的 `false : ...`、`true  : ...` 不是以八個關鍵字開頭，所以是 `Type` 區塊的續行，不會被當成新區塊。型別只看 `Type` 的第一行；這兩行由工具另外讀取，取得兩個值的說明與 `(*)` 預設值，所以格式要照寫（`值 : 說明`，只能是 `false` / `true`）。
-
-### 4.4 `Option` — 可選值（只用於 `Type: Enum`）
+### 4.4 `Option` — 可選值（只用於 `Type: Enum` / `Bool`）
 
 ```ini
 ; Option: {FCT|RUNIN|AFT}
@@ -177,6 +165,22 @@ Section 的註解**沒有結構**，就是幾行普通文字，寫什麼都可�
   ;   Two          : Two stop bits.
   ;   OnePointFive : 1.5 stop bits.
   ```
+
+- **`Type: Bool` 的候選清單固定是 `{true|false}`**，逐項說明依序寫 `true`、`false`，用來描述兩個值各代表什麼行為：
+
+  ```ini
+  ; Name: Enable Trace
+  ; Description:
+  ;   Whether to output trace messages.
+  ; Type: Bool
+  ; Option: {true|false}
+  ;   true  : Output.
+  ;   false : (*)No output.
+  enableTrace=false
+  ```
+
+- 型別以 `Type` 為準：同樣是 `Option: {true|false}`，寫 `Type: Bool` 是開關，寫 `Type: Enum` 是列舉。
+  沒有結構的註解裡出現 `{true|false}` 時，和其他 `{a|b|c}` 一樣當成 `Enum`。
 
 ### 4.5 `Min` / `Max` — 數值範圍（只用於 `Type: Int` / `Double`）
 
@@ -220,12 +224,11 @@ stationId=FCT01
 - [ ] 第一行是 `Name:`
 - [ ] 區塊順序是 `Name` → `Description` → `Type` → `Option` → `Min` → `Max` → `Visible` → `ReadOnly`
 - [ ] `Type` 是 `Text` / `Int` / `Double` / `Bool` / `Enum` 其中之一
-- [ ] `Type: Enum` 有配 `Option: {...}`；其他型別沒有多寫 `Option`
+- [ ] `Type: Enum` 與 `Bool` 有配 `Option: {...}`；其他型別沒有多寫 `Option`
 - [ ] `Min` / `Max` 只出現在 `Int` / `Double`，而且真的有限制才寫
 - [ ] `Description` 的續行沒有以八個關鍵字加冒號開頭
 - [ ] `Visible` 只在 `False` 時寫，`ReadOnly` 只在 `True` 時寫
 - [ ] 如果有 `Option`，要有唯一一項標註 `(*)` 的預設選項
-- [ ] `Type: Bool` 沒有寫 `Option`；`Type` 之後依序寫 `false :`、`true :`，預設值以 `(*)` 標在說明文字前面
 - [ ] `Option` 的逐項說明已把冒號垂直對齊（補到最長的候選值，再空一格接 `:`）
 
 ---
@@ -260,11 +263,12 @@ var enableComment =
     " Description:\r\n" +
     "   The source of the serial number.\r\n" +
     " Type: Bool\r\n" +
-    "   false : (*)Use the Default key below.\r\n" +
-    "   true  : Prompt user input dialog.";
+    " Option: {true|false}\r\n" +
+    "   true  : Prompt user input dialog.\r\n" +
+    "   false : (*)Use the Default key below.";
 ```
 
-- Bool 不寫 `Option`；兩個值的說明行寫在 `Type: Bool` 之後，`false` 在前，預設值以 `(*)` 標在說明文字前面。
+- Bool 的候選清單固定是 `{true|false}`，逐項說明 `true` 在前，預設值以 `(*)` 標在說明文字前面。
 
 **Text**
 
@@ -366,8 +370,7 @@ iniFile.WriteSectionComment(nameof(Xxx_Setting),
 | `" Option: Normal, Fast"` | 沒有大括號，不會被解析成候選清單 | `" Option: {Normal|Fast}"` |
 | `Option` 寫在逐項說明之後 | 逐項說明變成上一個區塊的續行 | 先 `Option: {...}`，再逐項說明 |
 | `(*)` 標在說明文字後面，如 `Normal : Run every step. (*)` | `(*)` 要緊接在說明文字前面 | `Normal : (*)Run every step.` |
-| Bool 寫了 `Option: {true|false}` | Bool 不寫 `Option` | 在 `Type: Bool` 之後寫 `false : (*)...` / `true : ...` |
-| Bool 的 `false :` / `true :` 寫在 `Description` 裡 | 與規範的區塊位置不一致 | 寫在 `Type: Bool` 之後，`false` 在前 |
+| Bool 的 `true :` / `false :` 寫在 `Type` 或 `Description` 底下 | 工具讀不到兩個值的說明與預設值 | 寫在 `Option: {true|false}` 之下，`true` 在前 |
 | `" Type: Integer"`、`" Type: String"` | 不是合法型別，等同沒寫 | `Int`、`Text` |
 | `"   Must be 1 or greater."` 而沒有 `Min` | 下限沒有結構化，工具讀不到 | 加 `" Min: 1"` |
 | 選項字串寫死 `"Normal"` | 列舉改名後註解不會跟著改 | `nameof(XxxMode.Normal)` |
