@@ -1,4 +1,5 @@
-﻿using GroupBoxGenerator.Dialogs;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
+using GroupBoxGenerator.Dialogs;
 using GroupBoxGenerator.Models;
 using GroupBoxGenerator.Output;
 using GroupBoxGenerator.Scripting;
@@ -39,7 +40,7 @@ namespace GroupBoxGenerator.Controls
 
         /// <summary>目前的 Section。</summary>
         [Browsable(false)]
-        public SectionModel Model { get; private set; }
+        public ConfigSection Model { get; private set; }
 
         /// <summary>Namespace。設定時只重建腳本，版面與它無關。</summary>
         [Browsable(false)]
@@ -76,7 +77,7 @@ namespace GroupBoxGenerator.Controls
         /// <summary>
         /// 載入一個 Section 並畫出預覽。
         /// </summary>
-        public void LoadSection(SectionModel model, string ns, string baseName)
+        public void LoadSection(ConfigSection model, string ns, string baseName)
         {
             Model = model;
             _namespace = ns;

@@ -9,7 +9,7 @@ namespace GroupBoxGenerator.Output
     /// <summary>
     /// 依 <see cref="GenerationScript"/> 建出可互動的 GroupBox 控制項樹，供 Preview 分頁使用。
     /// <para>
-    /// 本類別<b>只讀腳本</b>：不得引用 SectionModel，也不得呼叫 NamingHelper 或 LayoutMetrics。
+    /// 本類別<b>只讀腳本</b>：不得引用 ConfigSection，也不得呼叫 NamingHelper 或 LayoutMetrics。
     /// 所有名稱與座標都直接取自腳本裡的字面值。Preview 畫得出來，就代表腳本的資訊足夠自足。
     /// </para>
     /// </summary>

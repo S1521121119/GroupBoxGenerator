@@ -24,7 +24,7 @@ namespace GroupBoxGenerator.Output
     /// 用 <c>IDesignerHost.CreateComponent</c> 建元件、透過 <see cref="TypeDescriptor"/> 設屬性。
     /// </para>
     /// <para>
-    /// 本類別<b>只讀腳本</b>：不得引用 SectionModel，也不得呼叫 NamingHelper 或 LayoutMetrics。
+    /// 本類別<b>只讀腳本</b>：不得引用 ConfigSection，也不得呼叫 NamingHelper 或 LayoutMetrics。
     /// </para>
     /// </summary>
     public static class ClipboardExporter

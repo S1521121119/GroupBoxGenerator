@@ -60,12 +60,14 @@
             this.pnlExecuteZone = new System.Windows.Forms.Panel();
             this.splExecute = new System.Windows.Forms.SplitContainer();
             this.rtxRawData = new GroupBoxGenerator.Controls.LineScrollRichTextBox();
-            this.rtxLogBox = new System.Windows.Forms.RichTextBox();
+            this.rtxLogBox = new GroupBoxGenerator.Controls.LineScrollRichTextBox();
             this.tlpInformation = new System.Windows.Forms.TableLayoutPanel();
             this.pnlInformationTools = new System.Windows.Forms.Panel();
             this.btnCopyAll = new System.Windows.Forms.Button();
             this.btnExportAll = new System.Windows.Forms.Button();
             this.pnlInformation = new System.Windows.Forms.Panel();
+            this.txtNamespace = new System.Windows.Forms.TextBox();
+            this.lblNamespace = new System.Windows.Forms.Label();
             this.msMenu.SuspendLayout();
             this.ssStatus.SuspendLayout();
             this.tlpMain.SuspendLayout();
@@ -387,6 +389,7 @@
             this.rtxLogBox.Size = new System.Drawing.Size(303, 97);
             this.rtxLogBox.TabIndex = 0;
             this.rtxLogBox.Text = "";
+            this.rtxLogBox.WordWrap = false;
             // 
             // tlpInformation
             // 
@@ -406,6 +409,8 @@
             // 
             // pnlInformationTools
             // 
+            this.pnlInformationTools.Controls.Add(this.lblNamespace);
+            this.pnlInformationTools.Controls.Add(this.txtNamespace);
             this.pnlInformationTools.Controls.Add(this.btnCopyAll);
             this.pnlInformationTools.Controls.Add(this.btnExportAll);
             this.pnlInformationTools.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -448,6 +453,24 @@
             this.pnlInformation.Size = new System.Drawing.Size(477, 260);
             this.pnlInformation.TabIndex = 0;
             // 
+            // txtNamespace
+            // 
+            this.txtNamespace.Location = new System.Drawing.Point(71, 13);
+            this.txtNamespace.Name = "txtNamespace";
+            this.txtNamespace.Size = new System.Drawing.Size(126, 22);
+            this.txtNamespace.TabIndex = 1;
+            this.txtNamespace.KeyDown += new System.Windows.Forms.KeyEventHandler(this.TxtNamespace_KeyDown);
+            this.txtNamespace.Leave += new System.EventHandler(this.TxtNamespace_Leave);
+            //
+            // lblNamespace
+            // 
+            this.lblNamespace.AutoSize = true;
+            this.lblNamespace.Location = new System.Drawing.Point(3, 18);
+            this.lblNamespace.Name = "lblNamespace";
+            this.lblNamespace.Size = new System.Drawing.Size(57, 12);
+            this.lblNamespace.TabIndex = 3;
+            this.lblNamespace.Text = "Namespace";
+            // 
             // GeneratorTool
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
@@ -476,6 +499,7 @@
             this.splExecute.ResumeLayout(false);
             this.tlpInformation.ResumeLayout(false);
             this.pnlInformationTools.ResumeLayout(false);
+            this.pnlInformationTools.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -511,7 +535,6 @@
         private System.Windows.Forms.ToolStripMenuItem tsmiAnalysis;
         private System.Windows.Forms.ToolStripMenuItem tsmiUpdate;
         private System.Windows.Forms.SplitContainer splExecute;
-        private System.Windows.Forms.RichTextBox rtxLogBox;
         private System.Windows.Forms.ToolStripMenuItem tsmiSave;
         private System.Windows.Forms.ToolStripMenuItem tsmiSaveAs;
         private System.Windows.Forms.ToolStripSeparator tssFileExit;
@@ -520,5 +543,8 @@
         private System.Windows.Forms.Panel pnlInformationTools;
         private System.Windows.Forms.Button btnCopyAll;
         private System.Windows.Forms.Button btnExportAll;
+        private Controls.LineScrollRichTextBox rtxLogBox;
+        private System.Windows.Forms.TextBox txtNamespace;
+        private System.Windows.Forms.Label lblNamespace;
     }
 }

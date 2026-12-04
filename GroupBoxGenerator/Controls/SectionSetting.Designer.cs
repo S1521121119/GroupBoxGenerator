@@ -32,13 +32,8 @@
             this.tipKeyInfo = new System.Windows.Forms.ToolTip(this.components);
             this.tabConfigView = new System.Windows.Forms.TabControl();
             this.tpgEditor = new System.Windows.Forms.TabPage();
+            this.splSection = new System.Windows.Forms.SplitContainer();
             this.tlpConfigBody = new System.Windows.Forms.TableLayoutPanel();
-            this.lblSection = new System.Windows.Forms.Label();
-            this.txtSectionName = new System.Windows.Forms.TextBox();
-            this.lblNamespace = new System.Windows.Forms.Label();
-            this.txtNamespace = new System.Windows.Forms.TextBox();
-            this.lblBaseName = new System.Windows.Forms.Label();
-            this.txtBaseName = new System.Windows.Forms.TextBox();
             this.lblComment = new System.Windows.Forms.Label();
             this.txtSectionComment = new System.Windows.Forms.TextBox();
             this.tlpKeyProperty = new System.Windows.Forms.TableLayoutPanel();
@@ -68,15 +63,27 @@
             this.chkPropVisible = new System.Windows.Forms.CheckBox();
             this.lblPropReadOnly = new System.Windows.Forms.Label();
             this.chkPropReadOnly = new System.Windows.Forms.CheckBox();
+            this.tlpSectionInfo = new System.Windows.Forms.TableLayoutPanel();
+            this.txtBaseName = new System.Windows.Forms.TextBox();
+            this.lblBaseName = new System.Windows.Forms.Label();
+            this.txtSectionName = new System.Windows.Forms.TextBox();
+            this.lblSection = new System.Windows.Forms.Label();
+            this.txtNamespace = new System.Windows.Forms.TextBox();
+            this.lblNamespace = new System.Windows.Forms.Label();
             this.tpgScript = new System.Windows.Forms.TabPage();
             this.txtScript = new System.Windows.Forms.TextBox();
             this.tabConfigView.SuspendLayout();
             this.tpgEditor.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.splSection)).BeginInit();
+            this.splSection.Panel1.SuspendLayout();
+            this.splSection.Panel2.SuspendLayout();
+            this.splSection.SuspendLayout();
             this.tlpConfigBody.SuspendLayout();
             this.tlpKeyProperty.SuspendLayout();
             this.pnlValueProperty.SuspendLayout();
             this.tlpValueProperty.SuspendLayout();
             this.pnlPropContent.SuspendLayout();
+            this.tlpSectionInfo.SuspendLayout();
             this.tpgScript.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -94,7 +101,8 @@
             // 
             // tpgEditor
             // 
-            this.tpgEditor.Controls.Add(this.tlpConfigBody);
+            this.tpgEditor.Controls.Add(this.splSection);
+            this.tpgEditor.Controls.Add(this.tlpSectionInfo);
             this.tpgEditor.Location = new System.Drawing.Point(4, 22);
             this.tpgEditor.Name = "tpgEditor";
             this.tpgEditor.Padding = new System.Windows.Forms.Padding(3);
@@ -103,99 +111,52 @@
             this.tpgEditor.Text = "Editor";
             this.tpgEditor.UseVisualStyleBackColor = true;
             // 
+            // splSection
+            // 
+            this.splSection.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.splSection.Location = new System.Drawing.Point(3, 87);
+            this.splSection.Name = "splSection";
+            this.splSection.Orientation = System.Windows.Forms.Orientation.Horizontal;
+            // 
+            // splSection.Panel1
+            // 
+            this.splSection.Panel1.Controls.Add(this.tlpConfigBody);
+            // 
+            // splSection.Panel2
+            // 
+            this.splSection.Panel2.Controls.Add(this.tlpKeyProperty);
+            this.splSection.Size = new System.Drawing.Size(598, 387);
+            this.splSection.SplitterDistance = 143;
+            this.splSection.TabIndex = 4;
+            // 
             // tlpConfigBody
             // 
             this.tlpConfigBody.ColumnCount = 2;
             this.tlpConfigBody.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 78F));
             this.tlpConfigBody.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpConfigBody.Controls.Add(this.lblSection, 0, 0);
-            this.tlpConfigBody.Controls.Add(this.txtSectionName, 1, 0);
-            this.tlpConfigBody.Controls.Add(this.lblNamespace, 0, 1);
-            this.tlpConfigBody.Controls.Add(this.txtNamespace, 1, 1);
-            this.tlpConfigBody.Controls.Add(this.lblBaseName, 0, 2);
-            this.tlpConfigBody.Controls.Add(this.txtBaseName, 1, 2);
-            this.tlpConfigBody.Controls.Add(this.lblComment, 0, 3);
-            this.tlpConfigBody.Controls.Add(this.txtSectionComment, 1, 3);
-            this.tlpConfigBody.Controls.Add(this.tlpKeyProperty, 0, 4);
+            this.tlpConfigBody.Controls.Add(this.lblComment, 0, 0);
+            this.tlpConfigBody.Controls.Add(this.txtSectionComment, 1, 0);
             this.tlpConfigBody.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tlpConfigBody.Location = new System.Drawing.Point(3, 3);
+            this.tlpConfigBody.Location = new System.Drawing.Point(0, 0);
             this.tlpConfigBody.Name = "tlpConfigBody";
-            this.tlpConfigBody.RowCount = 5;
-            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
-            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
-            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
-            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 104F));
+            this.tlpConfigBody.RowCount = 1;
             this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpConfigBody.Size = new System.Drawing.Size(598, 471);
+            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 143F));
+            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 143F));
+            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 143F));
+            this.tlpConfigBody.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 143F));
+            this.tlpConfigBody.Size = new System.Drawing.Size(598, 143);
             this.tlpConfigBody.TabIndex = 2;
-            // 
-            // lblSection
-            // 
-            this.lblSection.AutoSize = true;
-            this.lblSection.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblSection.Location = new System.Drawing.Point(3, 0);
-            this.lblSection.Name = "lblSection";
-            this.lblSection.Size = new System.Drawing.Size(72, 28);
-            this.lblSection.TabIndex = 0;
-            this.lblSection.Text = "Section";
-            this.lblSection.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
-            // txtSectionName
-            // 
-            this.txtSectionName.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.txtSectionName.Location = new System.Drawing.Point(81, 3);
-            this.txtSectionName.Name = "txtSectionName";
-            this.txtSectionName.ReadOnly = true;
-            this.txtSectionName.Size = new System.Drawing.Size(514, 22);
-            this.txtSectionName.TabIndex = 2;
-            // 
-            // lblNamespace
-            // 
-            this.lblNamespace.AutoSize = true;
-            this.lblNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblNamespace.Location = new System.Drawing.Point(3, 28);
-            this.lblNamespace.Name = "lblNamespace";
-            this.lblNamespace.Size = new System.Drawing.Size(72, 28);
-            this.lblNamespace.TabIndex = 2;
-            this.lblNamespace.Text = "Namespace";
-            this.lblNamespace.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
-            // txtNamespace
-            // 
-            this.txtNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.txtNamespace.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtNamespace.Location = new System.Drawing.Point(81, 31);
-            this.txtNamespace.Name = "txtNamespace";
-            this.txtNamespace.Size = new System.Drawing.Size(514, 22);
-            this.txtNamespace.TabIndex = 3;
-            // 
-            // lblBaseName
-            // 
-            this.lblBaseName.AutoSize = true;
-            this.lblBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblBaseName.Location = new System.Drawing.Point(3, 56);
-            this.lblBaseName.Name = "lblBaseName";
-            this.lblBaseName.Size = new System.Drawing.Size(72, 28);
-            this.lblBaseName.TabIndex = 4;
-            this.lblBaseName.Text = "BaseName";
-            this.lblBaseName.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
-            // txtBaseName
-            // 
-            this.txtBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.txtBaseName.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtBaseName.Location = new System.Drawing.Point(81, 59);
-            this.txtBaseName.Name = "txtBaseName";
-            this.txtBaseName.Size = new System.Drawing.Size(514, 22);
-            this.txtBaseName.TabIndex = 5;
             // 
             // lblComment
             // 
             this.lblComment.AutoSize = true;
             this.lblComment.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblComment.Location = new System.Drawing.Point(3, 84);
+            this.lblComment.Location = new System.Drawing.Point(3, 0);
             this.lblComment.Name = "lblComment";
-            this.lblComment.Size = new System.Drawing.Size(72, 104);
+            this.lblComment.Size = new System.Drawing.Size(72, 143);
             this.lblComment.TabIndex = 6;
             this.lblComment.Text = "Comment";
             this.lblComment.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -204,11 +165,11 @@
             // 
             this.txtSectionComment.Dock = System.Windows.Forms.DockStyle.Fill;
             this.txtSectionComment.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtSectionComment.Location = new System.Drawing.Point(81, 87);
+            this.txtSectionComment.Location = new System.Drawing.Point(81, 3);
             this.txtSectionComment.Multiline = true;
             this.txtSectionComment.Name = "txtSectionComment";
             this.txtSectionComment.ScrollBars = System.Windows.Forms.ScrollBars.Both;
-            this.txtSectionComment.Size = new System.Drawing.Size(514, 98);
+            this.txtSectionComment.Size = new System.Drawing.Size(514, 137);
             this.txtSectionComment.TabIndex = 3;
             this.txtSectionComment.WordWrap = false;
             this.txtSectionComment.TextChanged += new System.EventHandler(this.TxtSectionComment_TextChanged);
@@ -216,19 +177,18 @@
             // tlpKeyProperty
             // 
             this.tlpKeyProperty.ColumnCount = 2;
-            this.tlpConfigBody.SetColumnSpan(this.tlpKeyProperty, 2);
             this.tlpKeyProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 32F));
             this.tlpKeyProperty.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 68F));
             this.tlpKeyProperty.Controls.Add(this.lstKeyList, 0, 0);
             this.tlpKeyProperty.Controls.Add(this.pnlValueProperty, 1, 0);
             this.tlpKeyProperty.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tlpKeyProperty.Location = new System.Drawing.Point(0, 188);
+            this.tlpKeyProperty.Location = new System.Drawing.Point(0, 0);
             this.tlpKeyProperty.Margin = new System.Windows.Forms.Padding(0);
             this.tlpKeyProperty.Name = "tlpKeyProperty";
             this.tlpKeyProperty.RowCount = 1;
             this.tlpKeyProperty.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpKeyProperty.Size = new System.Drawing.Size(598, 283);
-            this.tlpKeyProperty.TabIndex = 8;
+            this.tlpKeyProperty.Size = new System.Drawing.Size(598, 240);
+            this.tlpKeyProperty.TabIndex = 9;
             // 
             // lstKeyList
             // 
@@ -238,7 +198,7 @@
             this.lstKeyList.ItemHeight = 14;
             this.lstKeyList.Location = new System.Drawing.Point(3, 3);
             this.lstKeyList.Name = "lstKeyList";
-            this.lstKeyList.Size = new System.Drawing.Size(185, 277);
+            this.lstKeyList.Size = new System.Drawing.Size(185, 234);
             this.lstKeyList.TabIndex = 1;
             this.lstKeyList.SelectedIndexChanged += new System.EventHandler(this.LstKeyList_SelectedIndexChanged);
             // 
@@ -249,7 +209,7 @@
             this.pnlValueProperty.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlValueProperty.Location = new System.Drawing.Point(194, 3);
             this.pnlValueProperty.Name = "pnlValueProperty";
-            this.pnlValueProperty.Size = new System.Drawing.Size(401, 277);
+            this.pnlValueProperty.Size = new System.Drawing.Size(401, 234);
             this.pnlValueProperty.TabIndex = 2;
             // 
             // tlpValueProperty
@@ -536,13 +496,95 @@
             this.chkPropReadOnly.UseVisualStyleBackColor = true;
             this.chkPropReadOnly.CheckedChanged += new System.EventHandler(this.PropertyCheck_CheckedChanged);
             // 
+            // tlpSectionInfo
+            // 
+            this.tlpSectionInfo.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.tlpSectionInfo.ColumnCount = 2;
+            this.tlpSectionInfo.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 78F));
+            this.tlpSectionInfo.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpSectionInfo.Controls.Add(this.txtBaseName, 1, 2);
+            this.tlpSectionInfo.Controls.Add(this.lblBaseName, 0, 2);
+            this.tlpSectionInfo.Controls.Add(this.txtSectionName, 1, 1);
+            this.tlpSectionInfo.Controls.Add(this.lblSection, 0, 1);
+            this.tlpSectionInfo.Controls.Add(this.txtNamespace, 1, 0);
+            this.tlpSectionInfo.Controls.Add(this.lblNamespace, 0, 0);
+            this.tlpSectionInfo.Location = new System.Drawing.Point(3, 3);
+            this.tlpSectionInfo.Name = "tlpSectionInfo";
+            this.tlpSectionInfo.RowCount = 3;
+            this.tlpSectionInfo.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
+            this.tlpSectionInfo.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
+            this.tlpSectionInfo.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
+            this.tlpSectionInfo.Size = new System.Drawing.Size(598, 83);
+            this.tlpSectionInfo.TabIndex = 3;
+            // 
+            // txtBaseName
+            // 
+            this.txtBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtBaseName.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtBaseName.Location = new System.Drawing.Point(81, 59);
+            this.txtBaseName.Name = "txtBaseName";
+            this.txtBaseName.Size = new System.Drawing.Size(514, 22);
+            this.txtBaseName.TabIndex = 8;
+            // 
+            // lblBaseName
+            // 
+            this.lblBaseName.AutoSize = true;
+            this.lblBaseName.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblBaseName.Location = new System.Drawing.Point(3, 56);
+            this.lblBaseName.Name = "lblBaseName";
+            this.lblBaseName.Size = new System.Drawing.Size(72, 28);
+            this.lblBaseName.TabIndex = 7;
+            this.lblBaseName.Text = "BaseName";
+            this.lblBaseName.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // txtSectionName
+            // 
+            this.txtSectionName.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtSectionName.Location = new System.Drawing.Point(81, 31);
+            this.txtSectionName.Name = "txtSectionName";
+            this.txtSectionName.ReadOnly = true;
+            this.txtSectionName.Size = new System.Drawing.Size(514, 22);
+            this.txtSectionName.TabIndex = 6;
+            // 
+            // lblSection
+            // 
+            this.lblSection.AutoSize = true;
+            this.lblSection.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblSection.Location = new System.Drawing.Point(3, 28);
+            this.lblSection.Name = "lblSection";
+            this.lblSection.Size = new System.Drawing.Size(72, 28);
+            this.lblSection.TabIndex = 5;
+            this.lblSection.Text = "Section";
+            this.lblSection.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // txtNamespace
+            // 
+            this.txtNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtNamespace.Font = new System.Drawing.Font("Consolas", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtNamespace.Location = new System.Drawing.Point(81, 3);
+            this.txtNamespace.Name = "txtNamespace";
+            this.txtNamespace.Size = new System.Drawing.Size(514, 22);
+            this.txtNamespace.TabIndex = 4;
+            // 
+            // lblNamespace
+            // 
+            this.lblNamespace.AutoSize = true;
+            this.lblNamespace.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblNamespace.Location = new System.Drawing.Point(3, 0);
+            this.lblNamespace.Name = "lblNamespace";
+            this.lblNamespace.Size = new System.Drawing.Size(72, 28);
+            this.lblNamespace.TabIndex = 3;
+            this.lblNamespace.Text = "Namespace";
+            this.lblNamespace.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
             // tpgScript
             // 
             this.tpgScript.Controls.Add(this.txtScript);
             this.tpgScript.Location = new System.Drawing.Point(4, 22);
             this.tpgScript.Name = "tpgScript";
             this.tpgScript.Padding = new System.Windows.Forms.Padding(3);
-            this.tpgScript.Size = new System.Drawing.Size(462, 379);
+            this.tpgScript.Size = new System.Drawing.Size(604, 477);
             this.tpgScript.TabIndex = 1;
             this.tpgScript.Text = "Script";
             this.tpgScript.UseVisualStyleBackColor = true;
@@ -556,7 +598,7 @@
             this.txtScript.Name = "txtScript";
             this.txtScript.ReadOnly = true;
             this.txtScript.ScrollBars = System.Windows.Forms.ScrollBars.Both;
-            this.txtScript.Size = new System.Drawing.Size(456, 373);
+            this.txtScript.Size = new System.Drawing.Size(598, 471);
             this.txtScript.TabIndex = 2;
             this.txtScript.WordWrap = false;
             // 
@@ -569,6 +611,10 @@
             this.Size = new System.Drawing.Size(612, 503);
             this.tabConfigView.ResumeLayout(false);
             this.tpgEditor.ResumeLayout(false);
+            this.splSection.Panel1.ResumeLayout(false);
+            this.splSection.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.splSection)).EndInit();
+            this.splSection.ResumeLayout(false);
             this.tlpConfigBody.ResumeLayout(false);
             this.tlpConfigBody.PerformLayout();
             this.tlpKeyProperty.ResumeLayout(false);
@@ -578,6 +624,8 @@
             this.tlpValueProperty.PerformLayout();
             this.pnlPropContent.ResumeLayout(false);
             this.pnlPropContent.PerformLayout();
+            this.tlpSectionInfo.ResumeLayout(false);
+            this.tlpSectionInfo.PerformLayout();
             this.tpgScript.ResumeLayout(false);
             this.tpgScript.PerformLayout();
             this.ResumeLayout(false);
@@ -590,14 +638,11 @@
         private System.Windows.Forms.TabControl tabConfigView;
         private System.Windows.Forms.TabPage tpgEditor;
         private System.Windows.Forms.TableLayoutPanel tlpConfigBody;
-        private System.Windows.Forms.Label lblSection;
-        private System.Windows.Forms.TextBox txtSectionName;
-        private System.Windows.Forms.Label lblNamespace;
-        private System.Windows.Forms.TextBox txtNamespace;
-        private System.Windows.Forms.Label lblBaseName;
-        private System.Windows.Forms.TextBox txtBaseName;
         private System.Windows.Forms.Label lblComment;
         private System.Windows.Forms.TextBox txtSectionComment;
+        private System.Windows.Forms.TabPage tpgScript;
+        private System.Windows.Forms.TextBox txtScript;
+        private System.Windows.Forms.SplitContainer splSection;
         private System.Windows.Forms.TableLayoutPanel tlpKeyProperty;
         private System.Windows.Forms.ListBox lstKeyList;
         private System.Windows.Forms.Panel pnlValueProperty;
@@ -625,7 +670,12 @@
         private System.Windows.Forms.CheckBox chkPropVisible;
         private System.Windows.Forms.Label lblPropReadOnly;
         private System.Windows.Forms.CheckBox chkPropReadOnly;
-        private System.Windows.Forms.TabPage tpgScript;
-        private System.Windows.Forms.TextBox txtScript;
+        private System.Windows.Forms.TableLayoutPanel tlpSectionInfo;
+        private System.Windows.Forms.TextBox txtBaseName;
+        private System.Windows.Forms.Label lblBaseName;
+        private System.Windows.Forms.TextBox txtSectionName;
+        private System.Windows.Forms.Label lblSection;
+        private System.Windows.Forms.TextBox txtNamespace;
+        private System.Windows.Forms.Label lblNamespace;
     }
 }

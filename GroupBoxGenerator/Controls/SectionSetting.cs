@@ -1,10 +1,10 @@
-﻿using GroupBoxGenerator.Models;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
+using GroupBoxGenerator.Models;
 using GroupBoxGenerator.Scripting;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
-using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -40,7 +40,13 @@ namespace GroupBoxGenerator.Controls
         private readonly Dictionary<PropertyRow, string> _fieldErrors = new Dictionary<PropertyRow, string>();
 
         /// <summary>目前編輯中的 Section。</summary>
-        private SectionModel _model;
+        private ConfigSection _model;
+
+        /// <summary>選取 Key 當下的候選清單，重建 Options 時用來找回同名候選的說明。</summary>
+        private List<ConfigOption> _knownOptions = new List<ConfigOption>();
+
+        /// <summary>選取 Key 當下的 Enum 預設值。</summary>
+        private string _knownDefault;
 
         /// <summary>程式填表期間暫停屬性表的編輯事件，避免把填表當成使用者修改寫回 model。</summary>
         private bool _suspendEditorEvents;
@@ -61,7 +67,7 @@ namespace GroupBoxGenerator.Controls
 
         /// <summary>編輯中的 model（直接就地修改）。</summary>
         [Browsable(false)]
-        public SectionModel Model => _model;
+        public ConfigSection Model => _model;
 
         /// <summary>Namespace 欄位（已 Trim）。</summary>
         [Browsable(false)]
@@ -77,7 +83,7 @@ namespace GroupBoxGenerator.Controls
         /// <param name="model">要編輯的 model，修改會直接寫在它身上。</param>
         /// <param name="ns">Namespace。</param>
         /// <param name="baseName">BaseName。</param>
-        public void LoadSection(SectionModel model, string ns, string baseName)
+        public void LoadSection(ConfigSection model, string ns, string baseName)
         {
             // 先放掉舊 model 再清畫面，清空欄位才不會寫回舊 model。
             _model = null;
@@ -94,7 +100,7 @@ namespace GroupBoxGenerator.Controls
             txtSectionComment.Text = model.Comment;
             _model = model;
 
-            foreach (var key in model.Keys) lstKeyList.Items.Add(key.KeyName);
+            foreach (var key in model.Items) lstKeyList.Items.Add(key.Key);
             if (lstKeyList.Items.Count > 0) lstKeyList.SelectedIndex = 0;
         }
 
@@ -115,7 +121,7 @@ namespace GroupBoxGenerator.Controls
             }
             else if (LogFieldErrors())
             {
-                var keyName = SelectedKey().KeyName;
+                var keyName = SelectedKey().Key;
                 foreach (var error in _fieldErrors.Values) errors.Add(keyName + ": " + error);
             }
             else if (!NamingHelper.IsValidIdentifier(BaseName))
@@ -153,7 +159,7 @@ namespace GroupBoxGenerator.Controls
         /// </summary>
         private void InitializePropertyEditors()
         {
-            cmbPropType.Items.AddRange(Enum.GetNames(typeof(ValueKind)));
+            cmbPropType.Items.AddRange(Enum.GetNames(typeof(ConfigKind)));
 
             _rowControls = new Dictionary<PropertyRow, Control[]>
             {
@@ -218,12 +224,15 @@ namespace GroupBoxGenerator.Controls
             _suspendEditorEvents = true;
             try
             {
-                txtPropKeyName.Text = key.KeyName;
+                RememberOptions(key as ConfigEnum);
+                txtPropKeyName.Text = key.Key;
                 txtPropName.Text = key.Name;
                 cmbPropType.SelectedItem = key.Kind.ToString();
-                txtPropOptions.Text = string.Join(",", key.Options);
-                txtPropMin.Text = KindRules.FormatBound(key.Min);
-                txtPropMax.Text = KindRules.FormatBound(key.Max);
+                txtPropOptions.Text = key is ConfigEnum enumKey
+                    ? string.Join(",", enumKey.Options.Select(x => x.Value))
+                    : string.Empty;
+                txtPropMin.Text = BoundText(key, false);
+                txtPropMax.Text = BoundText(key, true);
                 txtPropDescription.Text = key.Description;
                 chkPropVisible.Checked = key.Visible;
                 chkPropReadOnly.Checked = key.ReadOnly;
@@ -250,26 +259,27 @@ namespace GroupBoxGenerator.Controls
         /// 文字框至少留著原值，等 Options 填好再換成下拉。
         /// </para>
         /// </summary>
-        private void ApplyContentEditor(KeyModel key)
+        private void ApplyContentEditor(ConfigData key)
         {
-            if (key.Kind == ValueKind.Enum && key.Options.Count > 0)
+            if (key is ConfigEnum enumKey && enumKey.Options.Count > 0)
             {
                 cmbPropContent.BeginUpdate();
                 cmbPropContent.Items.Clear();
-                foreach (var option in key.Options) cmbPropContent.Items.Add(option);
+                foreach (var option in enumKey.Options) cmbPropContent.Items.Add(option.Value);
                 cmbPropContent.EndUpdate();
-                cmbPropContent.SelectedIndex = key.Options.IndexOf(key.Content);
+                cmbPropContent.SelectedIndex = enumKey.IsValueValid
+                    ? enumKey.Options.FindIndex(x => x.Value == enumKey.Value)
+                    : -1;
                 ShowContentEditor(cmbPropContent);
             }
-            else if (key.Kind == ValueKind.Bool)
+            else if (key is ConfigBool boolKey)
             {
-                ScriptValidator.TryParseBool(key.Content, out bool parsed);
-                chkPropContent.Checked = parsed;
+                chkPropContent.Checked = boolKey.IsValueValid && boolKey.Value;
                 ShowContentEditor(chkPropContent);
             }
             else
             {
-                var text = key.Content ?? string.Empty;
+                var text = key.ValueText;
                 // 內容沒變就不重設，免得游標被移到開頭。
                 if (txtPropContent.Text != text) txtPropContent.Text = text;
                 ShowContentEditor(txtPropContent);
@@ -288,28 +298,28 @@ namespace GroupBoxGenerator.Controls
 
         /// <summary>
         /// 依 Type 隱藏用不到的列：Options 只給 Enum、Min/Max 只給數值型別。
-        /// 適用性判斷一律問 <see cref="RowApplies"/>，與 ToPlain 的區塊取捨共用 <see cref="KindRules"/>。
+        /// 適用性判斷一律問 <see cref="RowApplies"/>。
         /// </summary>
-        private void ApplyRowVisibility(KeyModel key)
+        private void ApplyRowVisibility(ConfigData key)
         {
-            SetRowVisible(PropertyRow.Options, RowApplies(PropertyRow.Options, key.Kind));
-            SetRowVisible(PropertyRow.Min, RowApplies(PropertyRow.Min, key.Kind));
-            SetRowVisible(PropertyRow.Max, RowApplies(PropertyRow.Max, key.Kind));
+            SetRowVisible(PropertyRow.Options, RowApplies(PropertyRow.Options, key));
+            SetRowVisible(PropertyRow.Min, RowApplies(PropertyRow.Min, key));
+            SetRowVisible(PropertyRow.Max, RowApplies(PropertyRow.Max, key));
         }
 
         /// <summary>
-        /// 某一列對指定型別是否有意義。沒有意義的列會被隱藏，也不參與驗證。
+        /// 某一列對指定 Key 的型別是否有意義。沒有意義的列會被隱藏，也不參與驗證。
         /// </summary>
-        private static bool RowApplies(PropertyRow row, ValueKind kind)
+        private static bool RowApplies(PropertyRow row, ConfigData key)
         {
             switch (row)
             {
                 case PropertyRow.Options:
-                    return KindRules.UsesOptions(kind);
+                    return key is ConfigEnum;
 
                 case PropertyRow.Min:
                 case PropertyRow.Max:
-                    return KindRules.UsesRange(kind);
+                    return key is ConfigInt || key is ConfigDouble;
 
                 default:
                     return true;
@@ -331,38 +341,12 @@ namespace GroupBoxGenerator.Controls
         /// <summary>
         /// 取目前選取的 Key，未選取時回傳 <c>null</c>。
         /// </summary>
-        private KeyModel SelectedKey()
+        private ConfigData SelectedKey()
         {
             if (_model == null) return null;
             var index = lstKeyList.SelectedIndex;
-            if (index < 0 || index >= _model.Keys.Count) return null;
-            return _model.Keys[index];
-        }
-
-        /// <summary>
-        /// 取某一列目前的文字。Options／Min／Max 讀文字框的原文（要能驗出「解析不了」）；
-        /// Content 讀 model，因為它的編輯控制項會隨 Type 換成下拉或勾選框，而 model 隨時與畫面同步。
-        /// </summary>
-        private string ValueText(PropertyRow row)
-        {
-            switch (row)
-            {
-                case PropertyRow.Options:
-                    return txtPropOptions.Text;
-
-                case PropertyRow.Min:
-                    return txtPropMin.Text;
-
-                case PropertyRow.Max:
-                    return txtPropMax.Text;
-
-                case PropertyRow.Content:
-                    var key = SelectedKey();
-                    return key == null || key.Content == null ? string.Empty : key.Content;
-
-                default:
-                    return string.Empty;
-            }
+            if (index < 0 || index >= _model.Items.Count) return null;
+            return _model.Items[index];
         }
 
         /// <summary>
@@ -422,44 +406,36 @@ namespace GroupBoxGenerator.Controls
         /// 改 Min 可能把 Content 擠出範圍。只驗剛編輯的那一格，紅底就會停在過期的狀態。
         /// </para>
         /// </summary>
-        private void RevalidateRows(KeyModel key)
+        private void RevalidateRows(ConfigData key)
         {
             var rows = new[] { PropertyRow.Options, PropertyRow.Min, PropertyRow.Max, PropertyRow.Content };
 
             foreach (var row in rows)
             {
-                MarkField(row, RowApplies(row, key.Kind) ? ValidateField(row, key) : null);
+                MarkField(row, RowApplies(row, key) ? ValidateField(row, key) : null);
             }
         }
 
         /// <summary>
         /// 驗證單一欄位目前的值。合法時回傳 <c>null</c>，否則回傳錯誤訊息。
         /// </summary>
-        private string ValidateField(PropertyRow row, KeyModel key)
+        private string ValidateField(PropertyRow row, ConfigData key)
         {
-            var text = ValueText(row);
-
             switch (row)
             {
                 case PropertyRow.Options:
-                    if (KindRules.UsesOptions(key.Kind) && SplitOptions(text).Count == 0)
+                    if (key is ConfigEnum enumKey && enumKey.Options.Count == 0)
                         return "Type is Enum but Options is empty";
                     return null;
 
                 case PropertyRow.Min:
+                    return ValidateBound(key, txtPropMin.Text);
+
                 case PropertyRow.Max:
-                    if (!KindRules.UsesRange(key.Kind)) return null;
-                    double bound;
-                    if (!KindRules.TryParseBound(text, out bound))
-                        return "'" + text + "' is not a valid number (use -Inf / Inf for unbounded)";
-                    var min = row == PropertyRow.Min ? bound : BoundOr(PropertyRow.Min, KindRules.DefaultMin(key.Kind));
-                    var max = row == PropertyRow.Max ? bound : BoundOr(PropertyRow.Max, KindRules.DefaultMax(key.Kind));
-                    if (min > max)
-                        return "Min " + KindRules.FormatBound(min) + " is greater than Max " + KindRules.FormatBound(max);
-                    return null;
+                    return ValidateBound(key, txtPropMax.Text);
 
                 case PropertyRow.Content:
-                    return ValidateContent(key.Kind, text);
+                    return ValidateContent(key);
 
                 default:
                     return null;
@@ -467,33 +443,59 @@ namespace GroupBoxGenerator.Controls
         }
 
         /// <summary>
-        /// 驗證 Content 是否轉得成 Type 對應的型別。
+        /// 驗證一格邊界文字能否解析，以及 Min 是否大於 Max。
         /// </summary>
-        private string ValidateContent(ValueKind kind, string text)
+        private static string ValidateBound(ConfigData key, string text)
         {
-            switch (kind)
+            bool parsed;
+            double? min = null;
+            double? max = null;
+
+            if (key is ConfigInt intKey)
             {
-                case ValueKind.Enum:
-                    if (!SplitOptions(ValueText(PropertyRow.Options)).Contains(text))
-                        return "Content '" + text + "' not in Options";
-                    return null;
+                parsed = ConfigInt.TryParseBound(text, out int? _);
+                min = intKey.Min;
+                max = intKey.Max;
+            }
+            else if (key is ConfigDouble doubleKey)
+            {
+                parsed = ConfigDouble.TryParseBound(text, out double? _);
+                min = doubleKey.Min;
+                max = doubleKey.Max;
+            }
+            else
+            {
+                return null;
+            }
 
-                case ValueKind.Int:
-                    int integer;
-                    if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out integer))
-                        return "Content '" + text + "' is not a valid int";
-                    return CheckRange(kind, integer, text);
+            if (!parsed) return "'" + text + "' is not a valid " + key.Kind + " bound (use -Inf / Inf for unbounded)";
+            if (min > max)
+                return "Min " + BoundText(key, false) + " is greater than Max " + BoundText(key, true);
+            return null;
+        }
 
-                case ValueKind.Double:
-                    double real;
-                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out real))
-                        return "Content '" + text + "' is not a valid number";
-                    return CheckRange(kind, real, text);
+        /// <summary>
+        /// 驗證 Content 是否轉得成 Type 對應的型別，數值型別另外檢查範圍。
+        /// </summary>
+        private static string ValidateContent(ConfigData key)
+        {
+            var text = key.ValueText;
 
-                case ValueKind.Bool:
-                    if (!ScriptValidator.TryParseBool(text, out bool parsed))
-                        return "Content '" + text + "' is not a valid bool";
-                    return null;
+            switch (key)
+            {
+                case ConfigEnum enumKey:
+                    return enumKey.IsValueValid ? null : "Content '" + text + "' not in Options";
+
+                case ConfigInt intKey:
+                    if (!intKey.IsValueValid) return "Content '" + text + "' is not a valid int";
+                    return CheckRange(key, intKey.Value, intKey.Min, intKey.Max);
+
+                case ConfigDouble doubleKey:
+                    if (!doubleKey.IsValueValid) return "Content '" + text + "' is not a valid number";
+                    return CheckRange(key, doubleKey.Value, doubleKey.Min, doubleKey.Max);
+
+                case ConfigBool boolKey:
+                    return boolKey.IsValueValid ? null : "Content '" + text + "' is not a valid bool";
 
                 default:
                     return null;
@@ -503,16 +505,45 @@ namespace GroupBoxGenerator.Controls
         /// <summary>
         /// 檢查數值是否落在 Min/Max 之間。
         /// </summary>
-        private string CheckRange(ValueKind kind, double value, string text)
+        private static string CheckRange(ConfigData key, double value, double? min, double? max)
         {
-            var min = BoundOr(PropertyRow.Min, KindRules.DefaultMin(kind));
-            var max = BoundOr(PropertyRow.Max, KindRules.DefaultMax(kind));
             if (value < min || value > max)
             {
-                return "Content " + text + " is outside ["
-                    + KindRules.FormatBound(min) + ", " + KindRules.FormatBound(max) + "]";
+                return "Content " + key.ValueText + " is outside ["
+                    + BoundText(key, false) + ", " + BoundText(key, true) + "]";
             }
             return null;
+        }
+
+        /// <summary>
+        /// 邊界的顯示文字；非數值型別回傳空字串。
+        /// </summary>
+        private static string BoundText(ConfigData key, bool isMax)
+        {
+            if (key is ConfigInt intKey)
+                return ConfigInt.FormatBound(isMax ? intKey.Max : intKey.Min, isMax);
+            if (key is ConfigDouble doubleKey)
+                return ConfigDouble.FormatBound(isMax ? doubleKey.Max : doubleKey.Min, isMax);
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// 把邊界文字寫進數值型別的 Key；解析不了時視為沒有限制（欄位另外會標紅）。
+        /// </summary>
+        private static void SetBound(ConfigData key, bool isMax, string text)
+        {
+            if (key is ConfigInt intKey)
+            {
+                ConfigInt.TryParseBound(text, out int? value);
+                if (isMax) intKey.Max = value;
+                else intKey.Min = value;
+            }
+            else if (key is ConfigDouble doubleKey)
+            {
+                ConfigDouble.TryParseBound(text, out double? value);
+                if (isMax) doubleKey.Max = value;
+                else doubleKey.Min = value;
+            }
         }
 
         /// <summary>
@@ -550,19 +581,19 @@ namespace GroupBoxGenerator.Controls
             }
             else if (sender == txtPropContent)
             {
-                key.Content = txtPropContent.Text;
+                key.SetValueText(txtPropContent.Text);
             }
             else if (sender == txtPropMin)
             {
-                key.Min = BoundOr(PropertyRow.Min, KindRules.DefaultMin(key.Kind));
+                SetBound(key, false, txtPropMin.Text);
             }
             else if (sender == txtPropMax)
             {
-                key.Max = BoundOr(PropertyRow.Max, KindRules.DefaultMax(key.Kind));
+                SetBound(key, true, txtPropMax.Text);
             }
             else if (sender == txtPropOptions)
             {
-                key.Options = SplitOptions(txtPropOptions.Text);
+                if (key is ConfigEnum enumKey) RebuildOptions(enumKey, txtPropOptions.Text);
                 // Content 下拉的候選來源就是這裡，改完必須重建，否則下拉會停在舊清單。
                 RefreshRows(key, false);
                 return;
@@ -584,11 +615,14 @@ namespace GroupBoxGenerator.Controls
             var kind = ParseKind(cmbPropType.SelectedItem as string, key.Kind);
             if (kind == key.Kind) return;
 
-            key.Kind = kind;
-            // 換型別等於換一組邊界慣例（Int 用 int 極值、Double 用 ±Inf），舊值留著只會誤導。
-            key.Min = KindRules.DefaultMin(key.Kind);
-            key.Max = KindRules.DefaultMax(key.Kind);
-            RefreshRows(key, true);
+            // 換型別等於換一個物件：邊界回到沒有限制，Options 沿用文字框的內容。
+            var converted = key.ConvertTo(kind);
+            if (converted is ConfigEnum enumKey) RebuildOptions(enumKey, txtPropOptions.Text);
+            // 勾選框只有 true/false，值不合法時畫面與 model 不能各說各話。
+            if (converted is ConfigBool boolKey && !boolKey.IsValueValid) boolKey.Value = false;
+
+            _model.Items[lstKeyList.SelectedIndex] = converted;
+            RefreshRows(converted, true);
         }
 
         /// <summary>
@@ -599,9 +633,9 @@ namespace GroupBoxGenerator.Controls
             if (_suspendEditorEvents) return;
 
             var key = SelectedKey();
-            if (key == null || !(cmbPropContent.SelectedItem is string selected)) return;
+            if (!(key is ConfigEnum enumKey) || !(cmbPropContent.SelectedItem is string selected)) return;
 
-            key.Content = selected;
+            enumKey.Value = selected;
             RevalidateRows(key);
         }
 
@@ -623,9 +657,9 @@ namespace GroupBoxGenerator.Controls
             {
                 key.ReadOnly = chkPropReadOnly.Checked;
             }
-            else if (sender == chkPropContent)
+            else if (sender == chkPropContent && key is ConfigBool boolKey)
             {
-                key.Content = BoolText(chkPropContent.Checked);
+                boolKey.Value = chkPropContent.Checked;
                 RevalidateRows(key);
             }
         }
@@ -645,31 +679,26 @@ namespace GroupBoxGenerator.Controls
             else if (sender == txtPropMax) row = PropertyRow.Max;
             else row = PropertyRow.Content;
 
-            if (_fieldErrors.TryGetValue(row, out string error)) WriteLog("ERROR " + key.KeyName + ": " + error);
+            if (_fieldErrors.TryGetValue(row, out string error)) WriteLog("ERROR " + key.Key + ": " + error);
         }
 
         /// <summary>
         /// 重建 Content 的編輯控制項、套用列可見性，最後重驗。填表期間關掉事件避免遞迴。
         /// </summary>
         /// <param name="key">目前選取的 Key。</param>
-        /// <param name="typeChanged">
-        /// 是否剛換過型別。是的話把 Min/Max 兩格同步成 <paramref name="key"/> 的新值，
-        /// Bool 的 Content 也同步回 model（勾選框只有 True/False，畫面與 model 不能各說各話）。
-        /// </param>
-        private void RefreshRows(KeyModel key, bool typeChanged)
+        /// <param name="typeChanged">是否剛換過型別。是的話把 Min/Max 兩格同步成 <paramref name="key"/> 的新值。</param>
+        private void RefreshRows(ConfigData key, bool typeChanged)
         {
             _suspendEditorEvents = true;
             try
             {
                 if (typeChanged)
                 {
-                    txtPropMin.Text = KindRules.FormatBound(key.Min);
-                    txtPropMax.Text = KindRules.FormatBound(key.Max);
+                    txtPropMin.Text = BoundText(key, false);
+                    txtPropMax.Text = BoundText(key, true);
                 }
 
                 ApplyContentEditor(key);
-                if (typeChanged && key.Kind == ValueKind.Bool) key.Content = BoolText(chkPropContent.Checked);
-
                 ApplyRowVisibility(key);
                 RevalidateRows(key);
             }
@@ -689,32 +718,49 @@ namespace GroupBoxGenerator.Controls
             var key = SelectedKey();
             if (key == null || _fieldErrors.Count == 0) return false;
 
-            foreach (var error in _fieldErrors.Values) WriteLog("ERROR " + key.KeyName + ": " + error);
+            foreach (var error in _fieldErrors.Values) WriteLog("ERROR " + key.Key + ": " + error);
             return true;
-        }
-
-        /// <summary>
-        /// 布林值在 ini 註解上的寫法：<c>True</c>／<c>False</c>。
-        /// </summary>
-        private static string BoolText(bool value)
-        {
-            return value ? "True" : "False";
         }
 
         /// <summary>
         /// 解析 Type 文字，失敗時退回原本的型別。
         /// </summary>
-        private static ValueKind ParseKind(string text, ValueKind fallback)
+        private static ConfigKind ParseKind(string text, ConfigKind fallback)
         {
-            return Enum.TryParse(text, true, out ValueKind kind) ? kind : fallback;
+            return Enum.TryParse(text, true, out ConfigKind kind) ? kind : fallback;
         }
 
         /// <summary>
-        /// 讀某一列的邊界值，讀不出來時退回指定值。
+        /// 記住目前的候選清單與預設值，供 <see cref="RebuildOptions"/> 找回。
         /// </summary>
-        private double BoundOr(PropertyRow row, double fallback)
+        private void RememberOptions(ConfigEnum key)
         {
-            return KindRules.TryParseBound(ValueText(row), out double value) ? value : fallback;
+            _knownOptions = key == null
+                ? new List<ConfigOption>()
+                : key.Options.Select(x => new ConfigOption(x.Value, x.Description)).ToList();
+            _knownDefault = key?.Default;
+        }
+
+        /// <summary>
+        /// 依 Options 文字重建候選清單。同名候選保留原說明，預設值不在新清單就清掉，最後重新比對目前的值。
+        /// <para>
+        /// 比對的基準是選取 Key 當下的清單，逐字輸入的中間狀態才不會洗掉說明與預設值。
+        /// </para>
+        /// </summary>
+        private void RebuildOptions(ConfigEnum key, string text)
+        {
+            var value = key.ValueText;
+            var names = SplitOptions(text);
+
+            key.Options.Clear();
+            foreach (var name in names)
+            {
+                var known = _knownOptions.FirstOrDefault(x => x.Value == name);
+                key.Options.Add(new ConfigOption(name, known?.Description));
+            }
+
+            key.Default = names.Contains(_knownDefault) ? _knownDefault : null;
+            key.SetValueText(value);
         }
 
         /// <summary>

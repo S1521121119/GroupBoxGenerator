@@ -60,7 +60,7 @@ namespace GroupBoxGenerator.Models
     /// <see cref="ScriptField.Kind"/> 的合法字串值。
     /// <para>
     /// 腳本裡的型別種類存成字串而非 enum：手改的人不必查 enum 的數字，
-    /// 且腳本不該相依 <c>ValueKind</c>（那是 Analysis 那一段的型別）。
+    /// 且腳本不該相依 <c>ConfigKind</c>（那是 Analysis 那一段的型別）。
     /// </para>
     /// </summary>
     public static class ScriptKind

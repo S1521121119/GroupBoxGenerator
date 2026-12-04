@@ -1,4 +1,4 @@
-﻿using GroupBoxGenerator.Models;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
 using GroupBoxGenerator.Output;
 using System;
 using System.Collections.Generic;
@@ -100,18 +100,18 @@ namespace GroupBoxGenerator.Scripting
         /// <param name="kind">值的型別種類。</param>
         /// <param name="font">控制項使用的字型。</param>
         /// <returns>該控制項的自然高度（像素）。</returns>
-        public static int NaturalHeight(ValueKind kind, Font font)
+        public static int NaturalHeight(ConfigKind kind, Font font)
         {
             switch (kind)
             {
-                case ValueKind.Enum:
+                case ConfigKind.Enum:
                     using (var control = new ComboBox { Font = font }) return control.Height;
 
-                case ValueKind.Bool:
+                case ConfigKind.Bool:
                     using (var control = new CheckBox { Font = font }) return control.Height;
 
-                case ValueKind.Int:
-                case ValueKind.Double:
+                case ConfigKind.Int:
+                case ConfigKind.Double:
                     using (var control = new NumericUpDown { Font = font }) return control.Height;
 
                 default:

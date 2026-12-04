@@ -1,4 +1,5 @@
-﻿using GroupBoxGenerator.Models;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
+using GroupBoxGenerator.Models;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -25,7 +26,7 @@ namespace GroupBoxGenerator.Dialogs
         /// <param name="ns">Namespace。</param>
         /// <param name="baseName">BaseName。</param>
         /// <param name="log">Log 輸出目的地。</param>
-        public SectionSettingDialog(SectionModel model, string ns, string baseName, Action<string> log)
+        public SectionSettingDialog(ConfigSection model, string ns, string baseName, Action<string> log)
             : this()
         {
             sectionSetting.Log = log;
@@ -33,7 +34,7 @@ namespace GroupBoxGenerator.Dialogs
         }
 
         /// <summary>OK 後的 Section。</summary>
-        public SectionModel Model { get; private set; }
+        public ConfigSection Model { get; private set; }
 
         /// <summary>OK 後的 Namespace。</summary>
         public string Namespace { get; private set; }

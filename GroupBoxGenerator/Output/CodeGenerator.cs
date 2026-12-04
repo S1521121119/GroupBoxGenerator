@@ -10,7 +10,7 @@ namespace GroupBoxGenerator.Output
     /// <summary>
     /// 依 <see cref="GenerationScript"/> 產出四個 .cs 檔的內容。
     /// <para>
-    /// 本類別<b>只讀腳本</b>：不得引用 SectionModel，也不得呼叫 NamingHelper 或 LayoutMetrics。
+    /// 本類別<b>只讀腳本</b>：不得引用 ConfigSection，也不得呼叫 NamingHelper 或 LayoutMetrics。
     /// 所有類別名、欄位名、方法名與座標都直接輸出腳本裡的字面值，這裡不做任何推導或計算。
     /// </para>
     /// </summary>

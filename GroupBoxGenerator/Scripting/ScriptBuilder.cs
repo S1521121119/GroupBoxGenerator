@@ -1,11 +1,12 @@
-﻿using GroupBoxGenerator.Models;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
+using GroupBoxGenerator.Models;
 using System.Drawing;
 using System.Linq;
 
 namespace GroupBoxGenerator.Scripting
 {
     /// <summary>
-    /// 把 <see cref="SectionModel"/>（即 Config 分頁當下內容）加上 Namespace / BaseName，
+    /// 把 <see cref="ConfigSection"/>（即 Config 分頁當下內容）加上 Namespace / BaseName，
     /// 推導成自足的 <see cref="GenerationScript"/>。
     /// <para>
     /// 這裡是<b>唯一</b>呼叫 <see cref="NamingHelper"/> 與 <see cref="LayoutMetrics"/> 的地方。
@@ -14,6 +15,9 @@ namespace GroupBoxGenerator.Scripting
     /// </summary>
     public static class ScriptBuilder
     {
+        /// <summary>小數位數上限。再多也不會有人看，且 NumericUpDown 會變得難用。</summary>
+        private const int MaxDecimalPlaces = 6;
+
         /// <summary>
         /// 建立腳本。
         /// </summary>
@@ -22,7 +26,7 @@ namespace GroupBoxGenerator.Scripting
         /// <param name="baseName">命名基底，由它推導各類別名與各 enum 型別名。</param>
         /// <param name="labelFont">量測 Label 寬度用的字型。</param>
         /// <returns>可直接餵給 Preview 與 Generator 的腳本。</returns>
-        public static GenerationScript Build(SectionModel model, string ns, string baseName, Font labelFont)
+        public static GenerationScript Build(ConfigSection model, string ns, string baseName, Font labelFont)
         {
             var script = new GenerationScript
             {
@@ -36,7 +40,7 @@ namespace GroupBoxGenerator.Scripting
                 SettingClassName = baseName
             };
 
-            foreach (var key in model.Keys)
+            foreach (var key in model.Items)
             {
                 script.Fields.Add(BuildField(key, baseName));
             }
@@ -48,51 +52,66 @@ namespace GroupBoxGenerator.Scripting
         /// <summary>
         /// 推導單一欄位的識別字與內容。座標留給 <see cref="ApplyLayout"/> 填。
         /// <para>
-        /// <c>LabelText</c> 優先用 <see cref="KeyModel.Name"/>（來自註解結構的 <c>; Name:</c>），
-        /// 沒寫才退回 KeyName 拆詞。
+        /// <c>LabelText</c> 優先用 <see cref="ConfigData.Name"/>（來自註解結構的 <c>; Name:</c>），
+        /// 沒寫才退回 Key 拆詞。
         /// </para>
         /// </summary>
-        private static ScriptField BuildField(KeyModel key, string baseName)
+        private static ScriptField BuildField(ConfigData key, string baseName)
         {
-            var identifier = NamingHelper.ToSafeIdentifier(key.KeyName);
+            var identifier = NamingHelper.ToSafeIdentifier(key.Key);
 
             var field = new ScriptField
             {
-                KeyName = key.KeyName,
+                KeyName = key.Key,
                 Kind = key.Kind.ToString(),
                 PropertyName = identifier,
                 LabelName = "lbl" + identifier,
-                LabelText = string.IsNullOrEmpty(key.Name) ? NamingHelper.ToDisplayText(key.KeyName) : key.Name,
+                LabelText = string.IsNullOrEmpty(key.Name) ? NamingHelper.ToDisplayText(key.Key) : key.Name,
                 ControlName = NamingHelper.PrefixOf(key.Kind) + identifier,
                 Description = key.Description ?? string.Empty,
-                Content = key.Content ?? string.Empty,
+                Content = key.ValueText,
                 Visible = key.Visible,
                 ReadOnly = key.ReadOnly
             };
 
-            if (KindRules.UsesRange(key.Kind))
+            // 無界寫 null：JSON 沒有 Infinity 字面值，寫了就讀不回來。
+            if (key is ConfigInt intKey)
             {
-                // 無界不寫 ±Infinity 而寫 null：JSON 沒有 Infinity 字面值，寫了就讀不回來。
-                field.Min = KindRules.IsDefaultMin(key.Kind, key.Min) && double.IsInfinity(key.Min)
-                    ? (double?)null : key.Min;
-                field.Max = KindRules.IsDefaultMax(key.Kind, key.Max) && double.IsInfinity(key.Max)
-                    ? (double?)null : key.Max;
+                field.Min = intKey.Min;
+                field.Max = intKey.Max;
             }
-
-            if (KindRules.UsesDecimals(key.Kind))
+            else if (key is ConfigDouble doubleKey)
             {
-                field.DecimalPlaces = KindRules.DecimalPlacesOf(key.Content);
+                field.Min = doubleKey.Min;
+                field.Max = doubleKey.Max;
+                field.DecimalPlaces = DecimalPlacesOf(doubleKey.ValueText);
             }
-
-            if (key.Kind == ValueKind.Enum)
+            else if (key is ConfigEnum enumKey)
             {
                 field.EnumTypeName = NamingHelper.ToUpperSnakeCase(baseName) + "_" + NamingHelper.ToUpperSnakeCase(identifier);
-                field.Options = key.Options
-                    .Select(x => new ScriptEnumOption { Value = x, Member = NamingHelper.ToSafeIdentifier(x) })
+                field.Options = enumKey.Options
+                    .Select(x => new ScriptEnumOption { Value = x.Value, Member = NamingHelper.ToSafeIdentifier(x.Value) })
                     .ToList();
             }
 
             return field;
+        }
+
+        /// <summary>
+        /// 由數值字面值推小數位數，例 <c>3.14</c> → <c>2</c>。
+        /// 沒有小數點時回傳 1（NumericUpDown 若給 0 位就等於退化成整數框）。
+        /// </summary>
+        private static int DecimalPlacesOf(string content)
+        {
+            if (string.IsNullOrEmpty(content)) return 1;
+
+            var text = content.Trim();
+            var dot = text.IndexOf('.');
+            if (dot < 0) return 1;
+
+            var digits = text.Skip(dot + 1).TakeWhile(char.IsDigit).Count();
+            if (digits < 1) return 1;
+            return digits > MaxDecimalPlaces ? MaxDecimalPlaces : digits;
         }
 
         /// <summary>
@@ -170,12 +189,12 @@ namespace GroupBoxGenerator.Scripting
         }
 
         /// <summary>
-        /// 把腳本裡的型別字串轉回 <see cref="ValueKind"/>，供量測自然高度使用。
-        /// 無法辨識時退回 <see cref="ValueKind.Text"/>。
+        /// 把腳本裡的型別字串轉回 <see cref="ConfigKind"/>，供量測自然高度使用。
+        /// 無法辨識時退回 <see cref="ConfigKind.Text"/>。
         /// </summary>
-        private static ValueKind ParseKind(string kind)
+        private static ConfigKind ParseKind(string kind)
         {
-            return System.Enum.TryParse(kind, true, out ValueKind result) ? result : ValueKind.Text;
+            return System.Enum.TryParse(kind, true, out ConfigKind result) ? result : ConfigKind.Text;
         }
     }
 }

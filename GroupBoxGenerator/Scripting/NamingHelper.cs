@@ -1,4 +1,4 @@
-﻿using GroupBoxGenerator.Models;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
 using GroupBoxGenerator.Output;
 using System;
 using System.Text;
@@ -89,14 +89,14 @@ namespace GroupBoxGenerator.Scripting
         /// <summary>
         /// 取型別對應的控制項名稱前綴。
         /// </summary>
-        public static string PrefixOf(ValueKind kind)
+        public static string PrefixOf(ConfigKind kind)
         {
             switch (kind)
             {
-                case ValueKind.Int: return "nud";
-                case ValueKind.Double: return "nud";
-                case ValueKind.Bool: return "chk";
-                case ValueKind.Enum: return "cmb";
+                case ConfigKind.Int: return "nud";
+                case ConfigKind.Double: return "nud";
+                case ConfigKind.Bool: return "chk";
+                case ConfigKind.Enum: return "cmb";
                 default: return "txt";
             }
         }

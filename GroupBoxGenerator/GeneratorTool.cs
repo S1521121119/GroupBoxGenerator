@@ -1,6 +1,5 @@
-﻿using GroupBoxGenerator.Controls;
-using GroupBoxGenerator.Ini;
-using GroupBoxGenerator.Models;
+﻿using AggregateUtilityCore.UtilityFiles.IniConfig;
+using GroupBoxGenerator.Controls;
 using GroupBoxGenerator.Output;
 using GroupBoxGenerator.Scripting;
 using System;
@@ -20,7 +19,6 @@ namespace GroupBoxGenerator
         {
             InitializeComponent();
             InitializeTextBox();
-
             InitializeSubPanel();
             Caption = "Generator Tool";
             Title = "Generator";
@@ -112,23 +110,16 @@ namespace GroupBoxGenerator
             }
         }
 
-        // 在建構子的 InitializeComponent() 之後呼叫。初始位置與分隔線比例以 Designer 的 splBody 為準
-        // （Orientation：Vertical → Right、Horizontal → Bottom）
+        // 啟動時的 Namespace 與範例 ini
         private void InitializeTextBox()
         {
-            var sb = new StringBuilder();
-            sb.AppendLine("[Demo]");
-            sb.AppendLine("Key A = 1");
-            sb.AppendLine("Key B = 2.2");
-            sb.AppendLine("Key C = True");
-            sb.AppendLine("Key D = Test");
-            sb.AppendLine(";{A|B|C|D|E}");
-            sb.AppendLine("Key E = E");
-
-            rtxRawData.Text = sb.ToString();
+            Namespace = DefaultNamespace;
+            rtxRawData.Text = CreateDemoDocument().ToText();
             _savedText = rtxRawData.Text;
         }
 
+        // 在建構子的 InitializeComponent() 之後呼叫。初始位置與分隔線比例以 Designer 的 splBody 為準
+        // （Orientation：Vertical → Right、Horizontal → Bottom）
         private void InitializeSubPanel()
         {
             _panelPosition = splBody.Orientation == Orientation.Vertical ? PanelPosition.Right : PanelPosition.Bottom;
@@ -284,19 +275,67 @@ namespace GroupBoxGenerator
 
         private const string DefaultNamespace = "CustomSetting";
 
-        private string _namespace = DefaultNamespace;
+        // 沒寫 Name 時以 key 拆詞；Enum／Bool 沒標 (*) 時以 ini 當下的值作為預設值
+        private static readonly ConfigParseOptions ParseOptions = new ConfigParseOptions
+        {
+            DefaultName = NamingHelper.ToDisplayText,
+            UseValueAsDefault = true
+        };
 
-        /// <summary>全部 Section 共用的 Namespace。</summary>
+        // 已套用到各預覽的 Namespace，用來判斷 txtNamespace 有沒有變更
+        private string _appliedNamespace = DefaultNamespace;
+
+        /// <summary>全部 Section 共用的 Namespace，即 <c>txtNamespace</c> 的內容（已 Trim）。</summary>
         public string Namespace
         {
-            get => _namespace;
+            get => txtNamespace.Text.Trim();
             set
             {
-                if (string.Equals(_namespace, value, StringComparison.Ordinal)) return;
-                _namespace = value;
-                Log("Namespace: " + value);
-                foreach (var preview in Previews()) preview.Namespace = value;
+                txtNamespace.Text = value;
+                ApplyNamespace();
             }
+        }
+
+        // 把 txtNamespace 的內容套用到所有預覽。手動輸入在離開欄位或按 Enter 時才套用，
+        // 避免逐字輸入的中間狀態讓每張預覽重建腳本並洗版 Log
+        private void ApplyNamespace()
+        {
+            var value = Namespace;
+            if (string.Equals(_appliedNamespace, value, StringComparison.Ordinal)) return;
+
+            _appliedNamespace = value;
+            Log("Namespace: " + value);
+            foreach (var preview in Previews()) preview.Namespace = value;
+        }
+
+        private void TxtNamespace_Leave(object sender, EventArgs e)
+        {
+            ApplyNamespace();
+        }
+
+        private void TxtNamespace_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter) return;
+
+            e.SuppressKeyPress = true;
+            ApplyNamespace();
+        }
+
+        // 啟動時顯示的範例，每種型別各一個 Key
+        private static ConfigDocument CreateDemoDocument()
+        {
+            var document = new ConfigDocument();
+            var section = document.GetOrAddSection("Demo");
+            section.Add(new ConfigInt { Key = "Key A", Value = 1 });
+            section.Add(new ConfigDouble { Key = "Key B", Value = 2.2 });
+            section.Add(new ConfigBool { Key = "Key C", Value = true, Default = true });
+            section.Add(new ConfigText { Key = "Key D", Value = "Test" });
+
+            var choice = new ConfigEnum { Key = "Key E", Value = "E", Default = "E" };
+            choice.Options.AddRange(new[] { "A", "B", "C", "D", "E" }.Select(x => new ConfigOption(x, string.Empty)));
+            section.Add(choice);
+
+            return document;
         }
 
         /// <summary>
@@ -337,12 +376,46 @@ namespace GroupBoxGenerator
         private void RunAnalysis()
         {
             Log("Analysis start");
-            var sections = IniAnalyzer.ParseAll(rtxRawData.Text, out IList<string> warnings);
-            foreach (var warning in warnings) Log(warning);
+            var document = ParseAndLog();
 
-            ShowPreviews(sections, new List<SectionPreview>());
+            ShowPreviews(document.Sections, new List<SectionPreview>());
 
-            Log(string.Format("Analysis done: {0} sections", sections.Count));
+            Log(string.Format("Analysis done: {0} sections", document.Sections.Count));
+        }
+
+        // 解析 rtxRawData，警告與各 Section 的摘要寫進 Log
+        private ConfigDocument ParseAndLog()
+        {
+            var document = ConfigDocument.Parse(rtxRawData.Text, out IList<string> warnings, ParseOptions);
+            foreach (var warning in warnings) Log("WARN " + warning);
+
+            if (document.Sections.Count == 0) Log("ERROR no section found");
+            foreach (var section in document.Sections)
+                Log(string.Format("Section: {0} ({1} keys)", section.Name, section.Items.Count));
+
+            return document;
+        }
+
+        // 以 model 取代 ini 文字中的同名 Section，整份重新輸出；找不到時回傳 false
+        private bool TryReplaceSection(ConfigSection model)
+        {
+            var document = ConfigDocument.Parse(rtxRawData.Text, out _, ParseOptions);
+            var index = document.Sections.FindIndex(x => x.Name == model.Name);
+            if (index < 0) return false;
+
+            document.Sections[index] = model;
+            rtxRawData.Text = document.ToText();
+            return true;
+        }
+
+        // 從 ini 文字移除指定 Section，整份重新輸出；找不到時回傳 false
+        private bool TryRemoveSection(string name)
+        {
+            var document = ConfigDocument.Parse(rtxRawData.Text, out _, ParseOptions);
+            if (document.Sections.RemoveAll(x => x.Name == name) == 0) return false;
+
+            rtxRawData.Text = document.ToText();
+            return true;
         }
 
         /// <summary>
@@ -352,35 +425,28 @@ namespace GroupBoxGenerator
         private void RunUpdate()
         {
             Log("Update start");
-            var parsed = IniAnalyzer.ParseAll(rtxRawData.Text, out IList<string> warnings);
-            foreach (var warning in warnings) Log(warning);
-            if (parsed.Count == 0)
+            var document = ParseAndLog();
+            if (document.Sections.Count == 0)
             {
                 Log("Update aborted");
                 return;
             }
 
             var previous = Previews();
-            var sections = parsed
-                .Select(x => previous.FirstOrDefault(p => p.IsEdited && p.Model.Name == x.Name)?.Model ?? x)
-                .ToList();
-
-            var text = rtxRawData.Text;
-            foreach (var model in sections)
+            var sections = document.Sections;
+            for (var i = 0; i < sections.Count; i++)
             {
-                if (IniSectionText.TryReplace(text, model.Name, IniWriter.Write(model), out string replaced))
-                    text = replaced;
-                else
-                    Log("ERROR section [" + model.Name + "] not found in ini text");
+                var edited = previous.FirstOrDefault(p => p.IsEdited && p.Model.Name == sections[i].Name);
+                if (edited != null) sections[i] = edited.Model;
             }
 
-            rtxRawData.Text = text;
+            rtxRawData.Text = document.ToText();
             ShowPreviews(sections, previous);
             Log(string.Format("Update done: {0} sections", sections.Count));
         }
 
         // 重建預覽；previous 中同名 Section 的 BaseName 與 Edit 紀錄會沿用
-        private void ShowPreviews(IList<SectionModel> sections, IList<SectionPreview> previous)
+        private void ShowPreviews(IList<ConfigSection> sections, IList<SectionPreview> previous)
         {
             pnlInformation.SuspendLayout();
             try
@@ -402,7 +468,7 @@ namespace GroupBoxGenerator
             UpdateCommandState();
         }
 
-        private SectionPreview CreatePreview(SectionModel model, SectionPreview old)
+        private SectionPreview CreatePreview(ConfigSection model, SectionPreview old)
         {
             var preview = new SectionPreview { Dock = DockStyle.Top, Log = Log };
             preview.SectionChanged += SectionPreview_SectionChanged;
@@ -417,9 +483,8 @@ namespace GroupBoxGenerator
             var preview = (SectionPreview)sender;
             var model = preview.Model;
 
-            if (IniSectionText.TryReplace(rtxRawData.Text, model.Name, IniWriter.Write(model), out string text))
+            if (TryReplaceSection(model))
             {
-                rtxRawData.Text = text;
                 Log("Section updated: " + model.Name);
             }
             else
@@ -438,9 +503,8 @@ namespace GroupBoxGenerator
             if (MessageBox.Show(this, "要刪除 Section [" + name + "] 嗎？", Caption,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
 
-            if (IniSectionText.TryRemove(rtxRawData.Text, name, out string text))
+            if (TryRemoveSection(name))
             {
-                rtxRawData.Text = text;
                 Log("Section deleted: " + name);
             }
             else
