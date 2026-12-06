@@ -4,13 +4,17 @@ Reads an .ini file and generates, for each [Section], one C# WinForms GroupBox U
 `<BaseName>Control.cs`, `<BaseName>Control.Designer.cs`, `<BaseName>.cs` (settings model), `<BaseName>Binder.cs`.
 Windows, .NET Framework 4.8. Non-interactive: never prompts, never reads stdin.
 
+Two modes:
+- Generate (default): INI -> C# files.
+- Reformat (`-r`): INI -> INI with its comments rewritten into the structured format below.
+
 Typical task: write or annotate the INI with structured comments, then run the CLI.
 
 ## INI format
 
 - Comments start with `;` only. `#` is NOT a comment: `#key=1` becomes a key literally named `#key`.
 - Each `[Section]` becomes one GroupBox. Comment lines directly above `[Section]` are its free-text description.
-- Keys outside any section are ignored (WARN).
+- Keys outside any section are ignored (WARN). Reformat mode refuses such a file (see Reformat mode).
 - Use ASCII English for comments and values.
 
 ### Structured key comment
@@ -95,29 +99,58 @@ level=3
 ## Command
 
 ```
-IniUiGenerator.Cli <ini> [-o <dir>] [options]
+IniUiGenerator.Cli <ini> [<dir>] [options]          generate
+IniUiGenerator.Cli -r <ini> [<out.ini>] [options]   reformat
 ```
 
-- `<ini>` required. Relative to the current directory. Positional, any position among the options;
-  `-i, --input <path>` is an equivalent form (use one, not both). A path starting with `-` needs `-i`.
-- `-o, --output <dir>` optional. Default: the directory containing the INI file (e.g. `D:\A\B.ini` -> `D:\A\`).
-  Created if missing (not with --dry-run).
+- `<ini>` required. Relative to the current directory. `-i, --input <path>` is an equivalent form
+  (use one, not both). A path starting with `-` needs `-i`.
+- Output path: `-o, --output <path>` or a second positional argument (use one, not both; given twice -> exit 2).
+  The first positional argument is the INI, the second is the output. More than two positionals -> exit 2.
+  Generate mode: output is a directory. Default: the directory containing the INI file
+  (e.g. `D:\A\B.ini` -> `D:\A\`). Created if missing (not with --dry-run).
+  Reformat mode: output is an .ini file (see Reformat mode).
+- Accepted input forms (generate): `-i <ini> -o <dir>`, `<ini> -o <dir>`, `<ini> <dir>`, `-i <ini>`, `<ini>`.
 - `-n, --namespace <ns>` C# namespace, dotted allowed (`Demo.Ui`). Default: derived from the INI file name.
 - `-s, --section <names>` (alias `--sections`) only these sections. Comma-separated and/or repeated.
   Raw section names (text inside `[ ]`), case-insensitive. Names containing a comma cannot be selected.
 - `--no-ns-folder` omit the `<Namespace>/` folder.
 - `--flat` omit the per-section `<BaseName>/` folder.
 - `--emit-script` also write `<BaseName>.gbscript.xml` per section.
-- `--no-overwrite` if any target file exists, write nothing (exit 1). Default: overwrite silently.
+- `--no-overwrite` if any target file exists, write nothing (exit 1). Default: overwrite silently. Also valid with -r.
 - `--continue-on-error` write valid sections even if others fail validation (still exit 1).
-- `--dry-run` validate and show target paths; create and write nothing.
-- `-f, --font <family[:size]>` layout-measurement font only. Size default 9, range (0, 72], `.` decimal.
-  Unknown family names do not fail (Windows falls back silently): check spelling.
+- `--dry-run` validate and show target paths; create and write nothing. Also valid with -r.
+- `-f, --font <family[:size]>` font used to measure the layout AND written into the generated Designer:
+  the UserControl gets `this.Font = new Font("<family>", <size>F, ...)` and an `AutoScaleDimensions` measured for that font.
+  Size default 9, range (0, 72], `.` decimal. Family not installed or bad format -> exit 2, nothing written.
+  Without -f: no Font line is generated and `AutoScaleDimensions` stays `6F, 12F`.
+- `-r, --reformat` reformat mode (see Reformat mode).
+- `--in-place` with -r only: overwrite the input INI.
 - `-v, --verbose` list each WARN and each file path.
 - `-h, --help, -?` usage, exit 0.
 
 Syntax: values separated by space work for all options. `=` works only with long options (`--input=a.ini`);
 `-i=a.ini` is an error. Quote values with spaces (`-s "Serial Port"`). Empty values and values on flags are errors.
+
+## Reformat mode
+
+`-r` reads the INI and writes it back with every key's comment rewritten into the structured format
+(`Name`, `Description`, `Type`, `Option`, `Min`, `Max`, `Visible`, `ReadOnly`, in that order). Plain comments become
+`Description`, the type is inferred from the value, and a missing `Name` is derived from the key.
+Output is UTF-8 with BOM. No C# is generated.
+
+- Output path: `-o <file>` or the second positional (`-r a.ini out.ini`). Default: `<name>_output<ext>` next to the
+  input (`a.ini` -> `a_output.ini`). Accepted forms: `-r -i <ini> -o <out>`, `-r <ini> -o <out>`, `-r <ini> <out>`,
+  `-r -i <ini>`, `-r <ini>`.
+- `--in-place` overwrites the input file. It cannot be combined with an output path (exit 2).
+  An output path equal to the input without `--in-place` -> exit 2.
+- Generate-only options are errors here (exit 2): `-n -s -f --flat --emit-script --no-ns-folder --continue-on-error`.
+  `--dry-run`, `--no-overwrite` and `-v` work.
+- Writes nothing and exits 1 when: the INI has no BOM and is not valid UTF-8 (e.g. Big5/ANSI; convert first);
+  it has content that a rewrite would lose (keys outside any section, invalid lines, duplicate keys);
+  it has no sections; the output exists with `--no-overwrite`.
+- A rewrite does not keep blank lines or inline comments. Keep a backup before `--in-place`.
+- stdout: `Reformatted: <in> -> <out>` (`Dry-run: would write <out>` with --dry-run); `Parse warnings: <n>` without -v.
 
 ## Naming and output paths
 
@@ -131,9 +164,11 @@ Syntax: values separated by space work for all options. `=` works only with long
 
 1. `IniUiGenerator.Cli <ini> [-o <dir>] [-n <ns>] --dry-run -v 2>&1`
 2. Check the exit code:
-   - 2 = usage error (missing or duplicate INI path, unknown option, bad value, bad --font). Fix the command.
+   - 2 = usage error (missing INI path, extra positional or duplicate -o, unknown option, bad value, bad or uninstalled --font,
+     option not valid with -r, bad --in-place use). Fix the command.
    - 1 = generation failure (unreadable INI, invalid namespace, no sections, -s section not found,
-     validation error, BaseName/path collision, existing file with --no-overwrite, write error). Fix and rerun.
+     validation error, BaseName/path collision, existing file with --no-overwrite, write error;
+     with -r also non-UTF-8 input or content that cannot be preserved). Fix and rerun.
    - 0 = OK. Review the paths, the namespace and each WARN (a WARN usually means a type was inferred).
 3. Run again without `--dry-run` (add `--no-overwrite` to protect existing files).
 4. Confirm with the exit code and the summary line.

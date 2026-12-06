@@ -325,8 +325,22 @@ namespace IniUiGenerator.Core.Output
             builder.AppendLine("            // ");
             builder.AppendLine("            // " + script.ControlClassName);
             builder.AppendLine("            // ");
-            builder.AppendLine("            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);");
+            var font = layout.Font;
+            if (font == null)
+            {
+                builder.AppendLine("            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);");
+            }
+            else
+            {
+                builder.AppendLine("            this.AutoScaleDimensions = new System.Drawing.SizeF("
+                    + FloatLiteral(font.AutoScaleWidth) + ", " + FloatLiteral(font.AutoScaleHeight) + ");");
+            }
             builder.AppendLine("            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;");
+            if (font != null)
+            {
+                builder.AppendLine("            this.Font = new System.Drawing.Font(" + Literal(font.Name) + ", " + FloatLiteral(font.Size)
+                    + ", System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));");
+            }
             builder.AppendLine("            this.Controls.Add(this." + layout.GroupBoxName + ");");
             builder.AppendLine("            this.Name = \"" + script.ControlClassName + "\";");
             builder.AppendLine("            this.Size = new System.Drawing.Size(" + layout.GroupBoxWidth + ", " + layout.GroupBoxHeight + ");");
@@ -762,6 +776,14 @@ namespace IniUiGenerator.Core.Output
         {
             var bits = decimal.GetBits(value);
             return string.Format("new decimal(new int[] {{{0}, {1}, {2}, {3}}})", bits[0], bits[1], bits[2], bits[3]);
+        }
+
+        /// <summary>
+        /// 產出 float 字面值（固定使用 InvariantCulture），例 <c>9F</c>、<c>6.5F</c>。
+        /// </summary>
+        private static string FloatLiteral(float value)
+        {
+            return value.ToString("0.###", CultureInfo.InvariantCulture) + "F";
         }
 
         /// <summary>

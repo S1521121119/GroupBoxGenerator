@@ -13,10 +13,20 @@ namespace IniUiGenerator.Cli
         Error
     }
 
+    internal enum CliMode
+    {
+        Generate,
+        Reformat
+    }
+
     internal sealed class CliOptions
     {
+        public CliMode Mode { get; set; } = CliMode.Generate;
+        public bool InPlace { get; set; }
         public string InputPath { get; set; }
-        public string OutputFolder { get; set; }
+
+        /// <summary>輸出路徑：產碼模式為資料夾，reformat 模式為 ini 檔。</summary>
+        public string OutputPath { get; set; }
         public string Namespace { get; set; }
         public List<string> Sections { get; } = new List<string>();
         public bool CreateNamespaceFolder { get; set; } = true;
@@ -28,6 +38,12 @@ namespace IniUiGenerator.Cli
         public string FontSpec { get; set; }
         public bool Verbose { get; set; }
 
+        private static readonly HashSet<string> GenerateOnlyFlags = new HashSet<string>
+        {
+            "-n", "--namespace", "-s", "--section", "--sections", "-f", "--font",
+            "--no-ns-folder", "--flat", "--emit-script", "--continue-on-error"
+        };
+
         public static CliParseResult Parse(string[] args)
         {
             if (args == null || args.Length == 0)
@@ -36,6 +52,7 @@ namespace IniUiGenerator.Cli
             }
 
             var options = new CliOptions();
+            var generateOnlyFlags = new List<string>();
 
             for (var i = 0; i < args.Length; i++)
             {
@@ -43,6 +60,7 @@ namespace IniUiGenerator.Cli
                 if (string.IsNullOrEmpty(raw)) continue;
 
                 SplitOption(raw, out string flag, out string inlineValue);
+                if (GenerateOnlyFlags.Contains(flag)) generateOnlyFlags.Add(flag);
 
                 switch (flag)
                 {
@@ -64,7 +82,20 @@ namespace IniUiGenerator.Cli
                     case "--output":
                         if (!TryTakeValue(args, ref i, inlineValue, flag, out string outputFolder, out string outputError))
                             return CliParseResult.Fail(outputError);
-                        options.OutputFolder = outputFolder;
+                        if (options.OutputPath != null)
+                            return CliParseResult.Fail("Output path specified more than once.");
+                        options.OutputPath = outputFolder;
+                        break;
+
+                    case "-r":
+                    case "--reformat":
+                        if (inlineValue != null) return CliParseResult.Fail(flag + " does not take a value.");
+                        options.Mode = CliMode.Reformat;
+                        break;
+
+                    case "--in-place":
+                        if (inlineValue != null) return CliParseResult.Fail(flag + " does not take a value.");
+                        options.InPlace = true;
                         break;
 
                     case "-n":
@@ -129,11 +160,14 @@ namespace IniUiGenerator.Cli
                     default:
                         if (raw.StartsWith("-", StringComparison.Ordinal))
                             return CliParseResult.Fail("Unknown option: " + raw);
-                        if (options.InputPath != null)
-                            return CliParseResult.Fail("Input file specified more than once: " + raw);
                         if (string.IsNullOrWhiteSpace(raw))
-                            return CliParseResult.Fail("Input file path cannot be empty.");
-                        options.InputPath = raw;
+                            return CliParseResult.Fail("Path cannot be empty.");
+                        if (options.InputPath == null)
+                            options.InputPath = raw;
+                        else if (options.OutputPath == null)
+                            options.OutputPath = raw;
+                        else
+                            return CliParseResult.Fail("Unexpected extra argument: " + raw);
                         break;
                 }
             }
@@ -141,20 +175,48 @@ namespace IniUiGenerator.Cli
             if (string.IsNullOrWhiteSpace(options.InputPath))
                 return CliParseResult.Fail("Missing required argument: <iniFilePath>.");
 
-            if (string.IsNullOrWhiteSpace(options.OutputFolder))
+            if (options.Mode == CliMode.Reformat)
             {
-                try
+                if (generateOnlyFlags.Count > 0)
+                    return CliParseResult.Fail("Option " + generateOnlyFlags[0] + " is not valid with --reformat.");
+                if (options.InPlace && options.OutputPath != null)
+                    return CliParseResult.Fail("--in-place cannot be combined with an output path.");
+            }
+            else if (options.InPlace)
+            {
+                return CliParseResult.Fail("--in-place requires --reformat.");
+            }
+
+            try
+            {
+                var fullInput = Path.GetFullPath(options.InputPath);
+                if (options.Mode == CliMode.Reformat)
                 {
-                    options.OutputFolder = Path.GetDirectoryName(Path.GetFullPath(options.InputPath));
+                    if (options.InPlace)
+                        options.OutputPath = fullInput;
+                    else if (string.IsNullOrWhiteSpace(options.OutputPath))
+                        options.OutputPath = Path.Combine(
+                            Path.GetDirectoryName(fullInput),
+                            Path.GetFileNameWithoutExtension(fullInput) + "_output" + Path.GetExtension(fullInput));
+                    else if (string.Equals(Path.GetFullPath(options.OutputPath), fullInput, StringComparison.OrdinalIgnoreCase))
+                        return CliParseResult.Fail("Output path equals the input file; use --in-place to overwrite it.");
                 }
-                catch (ArgumentException ex)
+                else if (string.IsNullOrWhiteSpace(options.OutputPath))
                 {
-                    return CliParseResult.Fail("Invalid input path '" + options.InputPath + "': " + ex.Message);
+                    options.OutputPath = Path.GetDirectoryName(fullInput);
                 }
-                catch (NotSupportedException ex)
-                {
-                    return CliParseResult.Fail("Invalid input path '" + options.InputPath + "': " + ex.Message);
-                }
+            }
+            catch (ArgumentException ex)
+            {
+                return CliParseResult.Fail("Invalid path: " + ex.Message);
+            }
+            catch (NotSupportedException ex)
+            {
+                return CliParseResult.Fail("Invalid path: " + ex.Message);
+            }
+            catch (PathTooLongException ex)
+            {
+                return CliParseResult.Fail("Invalid path: " + ex.Message);
             }
 
             return CliParseResult.Success(options);
@@ -194,6 +256,19 @@ namespace IniUiGenerator.Cli
 
             try
             {
+                // new Font(...) 遇到不存在的字型會悄悄換成預設字型，必須先用 FontFamily 確認字型真的存在。
+                try
+                {
+                    using (new FontFamily(family))
+                    {
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    error = "Font family '" + family + "' is not installed.";
+                    return false;
+                }
+
                 font = new Font(family, size);
                 return true;
             }
@@ -212,7 +287,9 @@ namespace IniUiGenerator.Cli
                 string.Empty,
                 "Usage:",
                 "  IniUiGenerator.Cli <iniFilePath> [-o <targetFolder>] [options]",
+                "  IniUiGenerator.Cli <iniFilePath> <targetFolder> [options]",
                 "  IniUiGenerator.Cli -i <iniFilePath> [-o <targetFolder>] [options]",
+                "  IniUiGenerator.Cli -r <iniFilePath> [<outputIni> | -o <outputIni> | --in-place]",
                 string.Empty,
                 "Required:",
                 "  <iniFilePath>               Path to the input .ini file (positional).",
@@ -228,7 +305,11 @@ namespace IniUiGenerator.Cli
                 "      --no-overwrite          Fail if any target file already exists.",
                 "      --continue-on-error     Skip invalid sections and still export valid ones.",
                 "      --dry-run               Parse and validate without creating directories or writing files.",
-                "  -f, --font <family[:size]>  Layout measurement font, e.g. \"Microsoft Sans Serif:9\".",
+                "  -f, --font <family[:size]>  Font used to measure the layout and written into the generated Designer,",
+                "                              e.g. \"Microsoft Sans Serif:9\". Fails if the font is not installed.",
+                "  -r, --reformat              Rewrite the INI with structured comments instead of generating code.",
+                "                              -o / second path is then an .ini file (default: <name>_output.ini).",
+                "      --in-place              With --reformat: overwrite the input file.",
                 "  -v, --verbose               Print parse warnings and every output file path.",
                 "  -h, --help                  Show this help message."
             });

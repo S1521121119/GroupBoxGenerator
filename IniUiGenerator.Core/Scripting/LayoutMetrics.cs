@@ -120,6 +120,18 @@ namespace IniUiGenerator.Core.Scripting
         }
 
         /// <summary>
+        /// 量出指定字型下 <see cref="AutoScaleMode.Font"/> 的 AutoScaleDimensions。
+        /// </summary>
+        /// <param name="font">UserControl 使用的字型。</param>
+        public static SizeF MeasureAutoScaleDimensions(Font font)
+        {
+            using (var container = new ContainerControl { Font = font, AutoScaleMode = AutoScaleMode.Font })
+            {
+                return container.CurrentAutoScaleDimensions;
+            }
+        }
+
+        /// <summary>
         /// 依最高的控制項決定整個 GroupBox 共用的列距。
         /// </summary>
         /// <param name="maxCtrlHeight">所有可見列中最高的控制項高度。</param>

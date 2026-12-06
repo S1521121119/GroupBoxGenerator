@@ -9,6 +9,7 @@
 //  ----------      ----------      ----------------        -------------------------------------------------------------------
 //  2026-11-26      0.00.001        Jeff.WK.Lin             Create
 //  2026-12-04      0.00.002        Jeff.WK.Lin             Pass parse options through Parse, Load and FromIniData
+//  2026-12-06      0.00.003        Jeff.WK.Lin             Add HasDroppedContent to flag content lost while parsing
 //
 //=============================================================================================================================
 
@@ -38,6 +39,12 @@ namespace IniUiGenerator.Core.IniConfig
         {
             Sections = new List<ConfigSection>();
         }
+
+        /// <summary>
+        /// 解析時是否有內容被丟掉（Section 外的 key、解析器回報的無效行或重複 key）。
+        /// 為 <c>true</c> 時重新匯出會遺失資料。
+        /// </summary>
+        public bool HasDroppedContent { get; private set; }
 
         /// <summary>所有 Section，順序同 ini 原始順序。</summary>
         public List<ConfigSection> Sections { get; private set; }
@@ -111,12 +118,13 @@ namespace IniUiGenerator.Core.IniConfig
             catch (Exception ex)
             {
                 warnings = new List<string> { "ini parse failed: " + ex.Message };
-                return new ConfigDocument();
+                return new ConfigDocument { HasDroppedContent = true };
             }
 
             var document = FromIniData(data, out warnings, options);
             if (parser.HasError)
             {
+                document.HasDroppedContent = true;
                 var index = 0;
                 foreach (var error in parser.Errors) warnings.Insert(index++, "ini parse: " + error.Message);
             }
@@ -136,7 +144,10 @@ namespace IniUiGenerator.Core.IniConfig
             if (data == null) return document;
 
             if (data.Global != null && data.Global.Count > 0)
+            {
+                document.HasDroppedContent = true;
                 warnings.Add(string.Format("{0} key(s) outside any section are ignored", data.Global.Count));
+            }
 
             foreach (SectionData sectionData in data.Sections)
             {

@@ -1076,3 +1076,31 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 | 已複製提示 | 獨立的 `tipCopied` 氣泡 | 不影響 Label 的 tooltip |
 | 控制項命名 | 一律取有意義的名字，欄位名與 `Name` 字串一致 | 版面靠名字讀 |
 | 發佈形式 | Costura 內嵌成單一 exe | 只需複製一個檔案 |
+
+## CLI（IniUiGenerator.Cli）
+
+### 產碼模式
+
+| 形式 | 說明 |
+| --- | --- |
+| `-i <ini> -o <資料夾>` | 完整寫法 |
+| `<ini> -o <資料夾>` | ini 用位置參數 |
+| `<ini> <資料夾>` | 兩個位置參數：第一個是 ini，第二個是輸出資料夾 |
+| `-i <ini>` | 輸出到 ini 所在的資料夾 |
+| `<ini>` | 同上 |
+
+`-f <字型[:大小]>` 同時用於量測版面與寫入產出的 Designer：`UserControl` 會輸出 `Font`，`AutoScaleDimensions` 改為該字型量得的值。字型未安裝或格式錯誤時以結束碼 2 中止，不寫任何檔案。沒有 `-f` 時不輸出 `Font`，維持 `6F, 12F`。
+
+### 整理 ini 結構（`-r, --reformat`）
+
+把 ini 的註解整理成結構化格式（`Name`／`Description`／`Type`／`Option`／`Min`／`Max`…）。輸入形式與產碼模式相同，但輸出是 ini 檔：
+
+| 形式 | 輸出 |
+| --- | --- |
+| `-r -i <ini> -o <輸出ini>`、`-r <ini> -o <輸出ini>`、`-r <ini> <輸出ini>` | 指定的檔案 |
+| `-r -i <ini>`、`-r <ini>` | `<檔名>_output.ini`（同資料夾） |
+| `-r <ini> --in-place` | 直接覆蓋輸入檔 |
+
+- 輸出路徑與輸入相同時必須明確加 `--in-place`；`--in-place` 不能與輸出路徑並用。
+- 產碼專用旗標（`-n -s -f --flat --emit-script --no-ns-folder --continue-on-error`）在此模式下報錯。`--dry-run`、`--no-overwrite`、`-v` 可用。
+- 為避免毀損資料，輸入不是合法 UTF-8（無 BOM）、或有內容無法保留（Section 外的 key、無效行、重複 key）時拒絕寫檔。

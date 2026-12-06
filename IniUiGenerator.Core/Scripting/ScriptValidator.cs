@@ -151,6 +151,14 @@ namespace IniUiGenerator.Core.Scripting
                 errors.Add(string.Format("Layout.GroupBoxName '{0}' is not a valid identifier",
                     script.Layout.GroupBoxName ?? string.Empty));
             }
+
+            var font = script.Layout?.Font;
+            if (font != null &&
+                (string.IsNullOrWhiteSpace(font.Name) || !(font.Size > 0f) ||
+                 !(font.AutoScaleWidth > 0f) || !(font.AutoScaleHeight > 0f)))
+            {
+                errors.Add("Layout.Font requires a non-empty Name and positive Size and AutoScale dimensions");
+            }
         }
 
         /// <summary>

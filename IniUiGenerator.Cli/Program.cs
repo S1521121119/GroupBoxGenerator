@@ -25,6 +25,8 @@ namespace IniUiGenerator.Cli
             }
 
             var cli = parsed.Options;
+            if (cli.Mode == CliMode.Reformat) return RunReformat(cli);
+
             if (!CliOptions.TryCreateFont(cli.FontSpec, out Font font, out string fontError))
             {
                 Console.Error.WriteLine("ERROR: " + fontError);
@@ -46,10 +48,38 @@ namespace IniUiGenerator.Cli
                     DryRun = cli.DryRun
                 };
 
-                var result = IniUiEngine.GenerateFromFile(cli.InputPath, cli.OutputFolder, genOptions);
+                var result = IniUiEngine.GenerateFromFile(cli.InputPath, cli.OutputPath, genOptions);
                 PrintResult(result, cli);
                 return result.Succeeded ? 0 : 1;
             }
+        }
+
+        private static int RunReformat(CliOptions cli)
+        {
+            var result = IniUiEngine.ReformatFile(
+                cli.InputPath,
+                cli.OutputPath,
+                new ReformatOptions { Overwrite = cli.Overwrite, DryRun = cli.DryRun });
+
+            if (result.Warnings.Count > 0)
+            {
+                if (cli.Verbose)
+                {
+                    foreach (var warning in result.Warnings) Console.WriteLine("WARN: " + warning);
+                }
+                else
+                {
+                    Console.WriteLine("Parse warnings: " + result.Warnings.Count + " (use -v to list)");
+                }
+            }
+
+            foreach (var error in result.Errors) Console.Error.WriteLine("ERROR: " + error);
+            if (!result.Succeeded) return 1;
+
+            Console.WriteLine(cli.DryRun
+                ? "Dry-run: would write " + result.OutputPath
+                : "Reformatted: " + cli.InputPath + " -> " + result.OutputPath);
+            return 0;
         }
 
         private static void PrintResult(BatchGenerationResult result, CliOptions cli)

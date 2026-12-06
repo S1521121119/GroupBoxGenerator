@@ -36,6 +36,11 @@ namespace IniUiGenerator.Core.Output
                 Size = new Size(layout.GroupBoxWidth, layout.GroupBoxHeight)
             };
 
+            if (layout.Font != null)
+            {
+                groupBox.Font = new Font(layout.Font.Name, layout.Font.Size, FontStyle.Regular, GraphicsUnit.Point);
+            }
+
             // 隱藏列照樣建、照樣加進去，只是 Visible = false：Copy 以這棵樹當範本，
             // 產出的 Designer 也保留這兩個控制項，三邊要一致。
             foreach (var field in script.Fields)

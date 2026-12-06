@@ -25,8 +25,9 @@ namespace IniUiGenerator.Core.Scripting
         /// <param name="ns">產出程式碼的 namespace。</param>
         /// <param name="baseName">命名基底，由它推導各類別名與各 enum 型別名。</param>
         /// <param name="labelFont">量測 Label 寬度用的字型。</param>
+        /// <param name="embedFont">為 <c>true</c> 時把字型與 AutoScale 尺寸寫進腳本，產碼時會輸出 Font。</param>
         /// <returns>可直接餵給 Preview 與 Generator 的腳本。</returns>
-        public static GenerationScript Build(ConfigSection model, string ns, string baseName, Font labelFont)
+        public static GenerationScript Build(ConfigSection model, string ns, string baseName, Font labelFont, bool embedFont = false)
         {
             var script = new GenerationScript
             {
@@ -46,6 +47,17 @@ namespace IniUiGenerator.Core.Scripting
             }
 
             ApplyLayout(script, labelFont);
+            if (embedFont)
+            {
+                var scale = LayoutMetrics.MeasureAutoScaleDimensions(labelFont);
+                script.Layout.Font = new ScriptFont
+                {
+                    Name = labelFont.Name,
+                    Size = labelFont.SizeInPoints,
+                    AutoScaleWidth = scale.Width,
+                    AutoScaleHeight = scale.Height
+                };
+            }
             return script;
         }
 

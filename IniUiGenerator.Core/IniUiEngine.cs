@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 
 namespace IniUiGenerator.Core
@@ -22,7 +23,7 @@ namespace IniUiGenerator.Core
         /// <summary>只產生指定的 Section 名稱（不分大小寫）；為 <c>null</c> 或空集合時產生全部。</summary>
         public IList<string> Sections { get; set; }
 
-        /// <summary>量測排版用的字型；<c>null</c> 時使用 <see cref="Control.DefaultFont"/>。</summary>
+        /// <summary>量測排版並寫入產出 Designer 的字型；<c>null</c> 時以 <see cref="Control.DefaultFont"/> 量測，且不輸出 Font。</summary>
         public Font Font { get; set; }
 
         /// <summary>是否在輸出目錄下建立一層以 Namespace 命名的資料夾。預設 <c>true</c>。</summary>
@@ -103,6 +104,38 @@ namespace IniUiGenerator.Core
     }
 
     /// <summary>
+    /// 重新整理 INI 結構的選項。
+    /// </summary>
+    public sealed class ReformatOptions
+    {
+        /// <summary>輸出檔已存在時是否覆寫。預設 <c>true</c>。</summary>
+        public bool Overwrite { get; set; } = true;
+
+        /// <summary>僅解析與驗證，不寫入檔案。預設 <c>false</c>。</summary>
+        public bool DryRun { get; set; }
+    }
+
+    /// <summary>
+    /// 重新整理 INI 結構的結果。
+    /// </summary>
+    public sealed class ReformatResult
+    {
+        public ReformatResult(string outputPath, IReadOnlyList<string> warnings, IReadOnlyList<string> errors, bool written)
+        {
+            OutputPath = outputPath;
+            Warnings = warnings ?? Array.Empty<string>();
+            Errors = errors ?? Array.Empty<string>();
+            Written = written;
+        }
+
+        public string OutputPath { get; }
+        public IReadOnlyList<string> Warnings { get; }
+        public IReadOnlyList<string> Errors { get; }
+        public bool Written { get; }
+        public bool Succeeded => Errors.Count == 0;
+    }
+
+    /// <summary>
     /// 核心入口：整合 INI 解析、腳本建置／驗證、GroupBox 渲染與批次產碼。
     /// </summary>
     public static class IniUiEngine
@@ -173,7 +206,8 @@ namespace IniUiGenerator.Core
             ConfigSection section,
             string ns = DefaultNamespace,
             string baseName = null,
-            Font font = null)
+            Font font = null,
+            bool embedFont = false)
         {
             if (section == null) throw new ArgumentNullException(nameof(section));
 
@@ -182,7 +216,7 @@ namespace IniUiGenerator.Core
                 : baseName.Trim();
             var resolvedFont = font ?? Control.DefaultFont;
 
-            return ScriptBuilder.Build(section, ns, resolvedBaseName, resolvedFont);
+            return ScriptBuilder.Build(section, ns, resolvedBaseName, resolvedFont, embedFont && font != null);
         }
 
         /// <summary>
@@ -314,7 +348,7 @@ namespace IniUiGenerator.Core
             foreach (var section in selectedSections)
             {
                 var baseName = NamingHelper.ToSafeIdentifier(section.Name);
-                var script = BuildScript(section, ns, baseName, options.Font);
+                var script = BuildScript(section, ns, baseName, options.Font, options.Font != null);
                 var valid = ScriptValidator.Validate(script, out IList<string> validationErrors);
                 builtEntries.Add((
                     section,
@@ -422,6 +456,90 @@ namespace IniUiGenerator.Core
             }
 
             return new BatchGenerationResult(ns, outputDir, warnings, errors, results);
+        }
+
+        /// <summary>
+        /// 讀取 INI，把註解整理成結構化格式後寫到 <paramref name="outputPath"/>。
+        /// 輸入不是合法 UTF-8（無 BOM）、或解析時有內容會被丟掉時拒絕寫檔，避免毀損資料。
+        /// </summary>
+        public static ReformatResult ReformatFile(string inputPath, string outputPath, ReformatOptions options = null)
+        {
+            options = options ?? new ReformatOptions();
+
+            string fullInput, fullOutput;
+            try
+            {
+                fullInput = Path.GetFullPath(inputPath);
+                fullOutput = Path.GetFullPath(outputPath);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return ReformatFail(outputPath, "Invalid path: " + ex.Message);
+            }
+
+            if (!File.Exists(fullInput))
+                return ReformatFail(fullOutput, "Input INI file not found: " + inputPath);
+
+            string text;
+            try
+            {
+                var bytes = File.ReadAllBytes(fullInput);
+                text = DecodeStrict(bytes);
+            }
+            catch (DecoderFallbackException)
+            {
+                return ReformatFail(fullOutput, "Input INI is not UTF-8 (no BOM, invalid bytes); convert it to UTF-8 first.");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return ReformatFail(fullOutput, "Failed to read INI file: " + ex.Message);
+            }
+
+            var document = ParseText(text, out IList<string> warnings);
+            var warningList = new List<string>(warnings);
+
+            if (document.HasDroppedContent)
+            {
+                return new ReformatResult(fullOutput, warningList,
+                    new[] { "Input has content that cannot be preserved (keys outside sections, invalid lines or duplicate keys); fix it first." },
+                    false);
+            }
+
+            if (document.Sections.Count == 0)
+                return new ReformatResult(fullOutput, warningList, new[] { "No sections found in INI document." }, false);
+
+            var samePath = string.Equals(fullInput, fullOutput, StringComparison.OrdinalIgnoreCase);
+            if (!options.Overwrite && !samePath && File.Exists(fullOutput))
+                return new ReformatResult(fullOutput, warningList, new[] { "Target file already exists (overwrite disabled): " + fullOutput }, false);
+
+            if (options.DryRun)
+                return new ReformatResult(fullOutput, warningList, null, false);
+
+            try
+            {
+                document.Save(fullOutput);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return new ReformatResult(fullOutput, warningList, new[] { "Export failed: " + ex.Message }, false);
+            }
+
+            return new ReformatResult(fullOutput, warningList, null, true);
+        }
+
+        /// <summary>有 BOM 依 BOM 解碼，否則以嚴格 UTF-8 解碼（遇到非法位元組擲例外）。</summary>
+        private static string DecodeStrict(byte[] bytes)
+        {
+            using (var stream = new MemoryStream(bytes))
+            using (var reader = new StreamReader(stream, new UTF8Encoding(false, true), true))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+
+        private static ReformatResult ReformatFail(string outputPath, string message)
+        {
+            return new ReformatResult(outputPath, null, new[] { message }, false);
         }
 
         private static bool TryResolveOutputDirectory(

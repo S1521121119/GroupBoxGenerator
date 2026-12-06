@@ -151,6 +151,28 @@ namespace IniUiGenerator.Core.Models
 
         /// <summary>GroupBox 高度。</summary>
         public int GroupBoxHeight { get; set; }
+
+        /// <summary>要寫進 Designer 的字型。為 <c>null</c> 時不輸出 Font，維持預設字型的 AutoScale 設定。</summary>
+        public ScriptFont Font { get; set; }
+    }
+
+    /// <summary>
+    /// 產出 UserControl 的字型與對應的 AutoScale 尺寸。
+    /// <para>AutoScale 尺寸是量出來的，若寫死預設值，WinForms 會在執行時把已依此字型量好的版面再縮放一次。</para>
+    /// </summary>
+    public class ScriptFont
+    {
+        /// <summary>字型家族名稱。</summary>
+        public string Name { get; set; }
+
+        /// <summary>字型大小（點）。</summary>
+        public float Size { get; set; }
+
+        /// <summary>此字型下的 AutoScaleDimensions 寬。</summary>
+        public float AutoScaleWidth { get; set; }
+
+        /// <summary>此字型下的 AutoScaleDimensions 高。</summary>
+        public float AutoScaleHeight { get; set; }
     }
 
     /// <summary>
