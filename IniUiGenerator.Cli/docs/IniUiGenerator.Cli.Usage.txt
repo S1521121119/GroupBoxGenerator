@@ -1,0 +1,147 @@
+# IniUiGenerator.Cli
+
+Reads an .ini file and generates, for each [Section], one C# WinForms GroupBox UserControl:
+`<BaseName>Control.cs`, `<BaseName>Control.Designer.cs`, `<BaseName>.cs` (settings model), `<BaseName>Binder.cs`.
+Windows, .NET Framework 4.8. Non-interactive: never prompts, never reads stdin.
+
+Typical task: write or annotate the INI with structured comments, then run the CLI.
+
+## INI format
+
+- Comments start with `;` only. `#` is NOT a comment: `#key=1` becomes a key literally named `#key`.
+- Each `[Section]` becomes one GroupBox. Comment lines directly above `[Section]` are its free-text description.
+- Keys outside any section are ignored (WARN).
+- Use ASCII English for comments and values.
+
+### Structured key comment
+
+Comment lines directly above a key. The first non-blank line must be `; Name: ...`; otherwise the whole comment
+is plain text and the type is inferred (WARN). Blocks, in this order (all except Name optional):
+
+- `Name:` label text.
+- `Description:` text on the following continuation lines.
+- `Type:` `Text` | `Int` | `Double` | `Bool` | `Enum` (case-insensitive). Unknown value -> WARN, type inferred.
+- `Option:` `{a|b|c}` for Enum; Bool uses `{true|false}`. Optional lines below: `value : description`;
+  mark the default with `(*)`, e.g. `One : (*)One stop bit.`
+- `Min:` / `Max:` Int and Double only (ignored with WARN on other types).
+- `Visible: False` hides the field. `ReadOnly: True` makes it read-only.
+
+Layout: block header = `; ` + one space (`; Type: Int`); continuation line = `;` + three spaces (`;   More text.`).
+
+### Value rules (validation errors -> exit 1)
+
+- Int: integer. Double: decimal number. Value must be within [Min, Max] when given.
+- Enum: value must be one of the Option values.
+- Bool: `true` / `false` (anything else: WARN, kept as-is).
+
+### Type inference (Type omitted, or comment not structured)
+
+- Option block present -> Enum (even `{true|false}`: write `Type: Bool` for a Bool).
+- Value `true`/`false` -> Bool; integer -> Int; decimal -> Double; anything else -> Text.
+- A value written as `{a|b}` is Text, not Enum.
+
+### Example (all types and blocks; passes with exit 0 and one expected WARN for `level`)
+
+```ini
+; Serial port settings.
+[Serial Port]
+
+; Name: Port Name
+; Description:
+;   COM port name.
+; Type: Text
+portName=COM3
+
+; Name: Baud Rate
+; Type: Int
+; Min: 1200
+; Max: 115200
+baudRate=9600
+
+; Name: Stop Bits
+; Type: Enum
+; Option: {None|One|Two}
+;   None : No stop bit.
+;   One  : (*)One stop bit.
+;   Two  : Two stop bits.
+stopBits=One
+
+; Name: Read Timeout
+; Description:
+;   Seconds to wait for data.
+; Type: Double
+; Min: 0.1
+; Max: 60
+; ReadOnly: True
+readTimeout=2.5
+
+; Name: Device Id
+; Type: Text
+; Visible: False
+deviceId=A01
+
+[Trace]
+; Name: Enable Trace
+; Type: Bool
+; Option: {true|false}
+;   true  : Output.
+;   false : (*)No output.
+enableTrace=false
+
+; plain comment
+level=3
+```
+
+## Command
+
+```
+IniUiGenerator.Cli -i <ini> -o <dir> [options]
+```
+
+- `-i, --input <path>` required. Relative to the current directory.
+- `-o, --output <dir>` required. Created if missing (not with --dry-run).
+- `-n, --namespace <ns>` C# namespace, dotted allowed (`Demo.Ui`). Default: derived from the INI file name.
+- `-s, --section <names>` (alias `--sections`) only these sections. Comma-separated and/or repeated.
+  Raw section names (text inside `[ ]`), case-insensitive. Names containing a comma cannot be selected.
+- `--no-ns-folder` omit the `<Namespace>/` folder.
+- `--flat` omit the per-section `<BaseName>/` folder.
+- `--emit-script` also write `<BaseName>.gbscript.xml` per section.
+- `--no-overwrite` if any target file exists, write nothing (exit 1). Default: overwrite silently.
+- `--continue-on-error` write valid sections even if others fail validation (still exit 1).
+- `--dry-run` validate and show target paths; create and write nothing.
+- `-f, --font <family[:size]>` layout-measurement font only. Size default 9, range (0, 72], `.` decimal.
+  Unknown family names do not fail (Windows falls back silently): check spelling.
+- `-v, --verbose` list each WARN and each file path.
+- `-h, --help, -?` usage, exit 0.
+
+Syntax: values separated by space work for all options. `=` works only with long options (`--input=a.ini`);
+`-i=a.ini` is an error. Quote values with spaces (`-s "Serial Port"`). Empty values and values on flags are errors.
+
+## Naming and output paths
+
+- Default namespace: file name without extension, PascalCase, non-alphanumerics (including dots) removed,
+  `_` prefix if it starts with a digit: `MyApp.Settings.ini` -> `MyAppSettings`, `2nd-config.ini` -> `_2ndConfig`.
+- BaseName: same rule on the section name: `[Serial Port]` -> `SerialPort`, `[2nd stage]` -> `_2ndStage`.
+  Two sections with the same BaseName (`[Serial Port]`, `[serial_port]`) -> exit 1.
+- Path: `<dir>/<Namespace>/<BaseName>/<file>`. `--no-ns-folder` drops `<Namespace>/`, `--flat` drops `<BaseName>/`.
+
+## Workflow
+
+1. `IniUiGenerator.Cli -i <ini> -o <dir> [-n <ns>] --dry-run -v 2>&1`
+2. Check the exit code:
+   - 2 = usage error (missing -i/-o, unknown option, bad value, bad --font). Fix the command.
+   - 1 = generation failure (unreadable INI, invalid namespace, no sections, -s section not found,
+     validation error, BaseName/path collision, existing file with --no-overwrite, write error). Fix and rerun.
+   - 0 = OK. Review the paths, the namespace and each WARN (a WARN usually means a type was inferred).
+3. Run again without `--dry-run` (add `--no-overwrite` to protect existing files).
+4. Confirm with the exit code and the summary line.
+
+Write behavior: all-or-nothing by default. `--continue-on-error` relaxes only per-section validation;
+-s not found, collisions and `--no-overwrite` conflicts still block all writes. WARNs never fail a run.
+
+Output (capture both streams, `2>&1`; paths are absolute):
+- stdout: `Generated: <ok>/<total> section(s), <n> file(s) -> <dir> (namespace <ns>)`
+  (`Dry-run complete: ...` with --dry-run); `Parse warnings: <n>` without -v; `WARN: ...`, `WROTE ...` /
+  `WOULD WRITE ...` with -v.
+- stderr: `ERROR: ...` (usage/batch), `ERROR [<Section>]: ...` (validation),
+  `Aborted: 0/<total> section(s) written.`
