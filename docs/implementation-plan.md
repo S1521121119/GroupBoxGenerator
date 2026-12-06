@@ -101,16 +101,19 @@ ini 註解結構的雙向轉換，格式見規格第 1 節。
 public const int Pad = 10;          // 外框線到內容：左、右、下
 public const int LabelGap = 10;
 public const int CtrlWidth = 160;
-public const int LabelHeight = 26;
-public const int RowMargin = 6;     // 列與列之間的空隙
+public const int LabelHeight = 24;  // 控制項對齊到 Label 的中線
+public const int MinRowPitch = 26;  // 相鄰兩列 Label 頂端的最小距離
+public const int MinCtrlGap = 2;    // 列距至少要比最高的控制項多出的空隙
 public const int TopMargin = 3;     // 第一列的上緣
 public const int LabelSlack = 8;    // MeasureText 偏窄，多留一點避免長標籤折行
 
 public static int MeasureLabelWidth(IEnumerable<string> labels, Font font);
 public static int MeasureContentTop(Font font);              // GroupBox 標題帶高度
 public static int NaturalHeight(ValueKind kind, Font font);  // 控制項自然高度
+public static int MeasureRowPitch(int maxCtrlHeight);        // 整個 GroupBox 共用的列距
+public static int FirstLabelTop(int contentTop, int maxCtrlHeight);
 public static int CtrlLeft(int labelWidth);
-public static int LabelTop(int ctrlTop, int ctrlHeight);     // 與控制項共用中線
+public static int CtrlTop(int labelTop, int ctrlHeight);     // 與 Label 共用中線
 public static Size MeasureGroupBox(int labelWidth, int lastCtrlBottom);
 ```
 

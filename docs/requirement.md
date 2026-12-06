@@ -332,15 +332,15 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
     "Pad": 10,
     "LabelGap": 10,
     "CtrlWidth": 160,
-    "LabelHeight": 26,
-    "RowMargin": 6,
+    "LabelHeight": 24,
+    "RowMargin": 2,
     "TopMargin": 3,
     "ContentTop": 15,
     "LabelWidth": 107,
     "GroupBoxName": "gbxGeneral",
     "GroupBoxText": "General",
     "GroupBoxWidth": 297,
-    "GroupBoxHeight": 162
+    "GroupBoxHeight": 127
   },
   "Fields": [
     {
@@ -357,8 +357,8 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "DecimalPlaces": 0,
       "EnumTypeName": null,
       "Options": null,
-      "LabelBounds": { "X": 10, "Y": 16, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 18, "Width": 160, "Height": 22 },
+      "LabelBounds": { "X": 10, "Y": 16, "Width": 107, "Height": 24 },
+      "ControlBounds": { "X": 127, "Y": 17, "Width": 160, "Height": 22 },
       "Visible": true,
       "ReadOnly": false
     },
@@ -380,8 +380,8 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
         { "Value": "real", "Member": "Real" },
         { "Value": "sim",  "Member": "Sim"  }
       ],
-      "LabelBounds": { "X": 10, "Y": 71, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 74, "Width": 160, "Height": 20 },
+      "LabelBounds": { "X": 10, "Y": 42, "Width": 107, "Height": 24 },
+      "ControlBounds": { "X": 127, "Y": 44, "Width": 160, "Height": 20 },
       "Visible": true,
       "ReadOnly": false
     },
@@ -399,8 +399,8 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "DecimalPlaces": 0,
       "EnumTypeName": null,
       "Options": null,
-      "LabelBounds": { "X": 10, "Y": 100, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 102, "Width": 160, "Height": 22 },
+      "LabelBounds": { "X": 10, "Y": 68, "Width": 107, "Height": 24 },
+      "ControlBounds": { "X": 127, "Y": 69, "Width": 160, "Height": 22 },
       "Visible": true,
       "ReadOnly": false
     },
@@ -418,8 +418,8 @@ Script 是 Config 分頁與 Export／Copy 之間的**唯一介面**。
       "DecimalPlaces": 2,
       "EnumTypeName": null,
       "Options": null,
-      "LabelBounds": { "X": 10, "Y": 129, "Width": 107, "Height": 26 },
-      "ControlBounds": { "X": 127, "Y": 131, "Width": 160, "Height": 22 },
+      "LabelBounds": { "X": 10, "Y": 94, "Width": 107, "Height": 24 },
+      "ControlBounds": { "X": 127, "Y": 95, "Width": 160, "Height": 22 },
       "Visible": true,
       "ReadOnly": false
     }
@@ -540,18 +540,21 @@ Description: {Field.Description}
 2. **GroupBox 外框線到內容留 10px** —— 套用於左、右、下三邊。上緣是例外，見下方說明。
 
 ```
-Pad = 10; LabelGap = 10; CtrlWidth = 160; LabelHeight = 26
-RowMargin = 6; TopMargin = 3; LabelSlack = 8
+Pad = 10; LabelGap = 10; CtrlWidth = 160; LabelHeight = 24
+MinRowPitch = 26; MinCtrlGap = 2; TopMargin = 3; LabelSlack = 8
 
 LabelWidth   = max(MeasureText(每個 LabelText)) + LabelSlack
 ContentTop   = GroupBox.DisplayRectangle.Top          ← 量出來的，預設字型下為 15
 CtrlLeft     = Pad + LabelWidth + LabelGap
 CtrlHeight[i]= 該控制項在該字型下的自然高度            ← 量出來的，見下表
 
-第 0 列 Ctrl.Y = ContentTop + TopMargin
-第 i 列 Ctrl.Y = 第(i-1)列 Ctrl.Y + CtrlHeight[i-1] + RowMargin
-第 i 列 Ctrl   = (CtrlLeft, Ctrl.Y, CtrlWidth, CtrlHeight[i])
-第 i 列 Label  = (Pad, Ctrl.Y + CtrlHeight[i]/2 - LabelHeight/2, LabelWidth, LabelHeight)
+MaxH         = max(可見列的 CtrlHeight)
+RowPitch     = max(MinRowPitch, MaxH + MinCtrlGap)      ← 整個 GroupBox 共用的固定列距
+
+第 0 列 Label.Y = ContentTop + TopMargin - 2 + max(0, (MaxH - LabelHeight + 1) / 2)
+第 i 列 Label.Y = 第(i-1)列 Label.Y + RowPitch
+第 i 列 Label   = (Pad, Label.Y, LabelWidth, LabelHeight)
+第 i 列 Ctrl    = (CtrlLeft, Label.Y + LabelHeight/2 - CtrlHeight[i]/2, CtrlWidth, CtrlHeight[i])
 
 GroupBox.Width  = CtrlLeft + CtrlWidth + Pad
 GroupBox.Height = 最後一列 Ctrl 的 bottom + Pad
@@ -571,7 +574,8 @@ GroupBox.Height = 最後一列 Ctrl 的 bottom + Pad
 
 TextBox / ComboBox / NumericUpDown 會依字型自行決定高度，**外部指定的 `Height` 會被直接忽略**。
 寫死固定高度只會讓腳本裡的數字與畫面實況對不上。
-因此列距也不是定值：`RowMargin` 只是列與列之間的空隙，實際間距等於上一列控制項的高度加它。
+列距仍是定值：各列 Label 以同一個 `RowPitch` 往下排，控制項再對齊同列 Label 的中線；只有最高的控制項加上 `MinCtrlGap` 超過 `MinRowPitch` 時（例如字型放大），列距才加大。
+Script 的 `Layout.RowMargin` 記錄的是 `RowPitch - LabelHeight`，也就是相鄰兩列 Label 之間的空隙。
 
 CheckBox 是唯一需要額外處理的：它的 `AutoSize` 預設為 `true`，不關掉就會忽略指定的高度。
 
@@ -1026,7 +1030,7 @@ AutoSize → Text → TextAlign → Padding → DropDownStyle → FormattingEnab
 | Preview 資料來源 | 從 Script 畫 | 順便驗證 Script 自足：畫得出來代表資訊足夠 |
 | Preview 性質 | 可互動的真控制項，改動不回寫 | 能實際操作看效果，又不污染資料 |
 | 控制項高度 | 逐一量自然高度寫進 Script | TextBox／ComboBox／NumericUpDown 會忽略外部指定的高度 |
-| 列距 | 上一列控制項高度 + `RowMargin`(6) | 控制項高度不一，固定列高對不齊 |
+| 列距 | 固定 `max(MinRowPitch(26), 最高控制項 + MinCtrlGap(2))` | 控制項高度不一，以 Label 排出等距的列，控制項再對齊中線 |
 | Label 對齊 | 與同列控制項共用中線 | 不同高度的控制項也能對齊 |
 | UserControl 與 GroupBox | 完全貼齊（`(0,0)` + `Padding 0` + 同尺寸） | 宿主看到的大小就是 GroupBox 的大小 |
 | 外框到內容距離 | 左右下 10px；上緣 `Margin.Top = 3` | 標題帶下方已有距離，再留 10px 會過鬆 |

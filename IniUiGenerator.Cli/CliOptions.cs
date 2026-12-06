@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 
 namespace IniUiGenerator.Cli
 {
@@ -31,7 +32,7 @@ namespace IniUiGenerator.Cli
         {
             if (args == null || args.Length == 0)
             {
-                return CliParseResult.Fail("Missing required arguments: -i <iniFilePath> -o <targetFolder>.");
+                return CliParseResult.Fail("Missing required argument: <iniFilePath>.");
             }
 
             var options = new CliOptions();
@@ -54,6 +55,8 @@ namespace IniUiGenerator.Cli
                     case "--input":
                         if (!TryTakeValue(args, ref i, inlineValue, flag, out string inputPath, out string inputError))
                             return CliParseResult.Fail(inputError);
+                        if (options.InputPath != null)
+                            return CliParseResult.Fail("Input file specified more than once.");
                         options.InputPath = inputPath;
                         break;
 
@@ -124,15 +127,35 @@ namespace IniUiGenerator.Cli
                         break;
 
                     default:
-                        return CliParseResult.Fail("Unknown option: " + raw);
+                        if (raw.StartsWith("-", StringComparison.Ordinal))
+                            return CliParseResult.Fail("Unknown option: " + raw);
+                        if (options.InputPath != null)
+                            return CliParseResult.Fail("Input file specified more than once: " + raw);
+                        if (string.IsNullOrWhiteSpace(raw))
+                            return CliParseResult.Fail("Input file path cannot be empty.");
+                        options.InputPath = raw;
+                        break;
                 }
             }
 
             if (string.IsNullOrWhiteSpace(options.InputPath))
-                return CliParseResult.Fail("Missing required option: -i <iniFilePath>.");
+                return CliParseResult.Fail("Missing required argument: <iniFilePath>.");
 
             if (string.IsNullOrWhiteSpace(options.OutputFolder))
-                return CliParseResult.Fail("Missing required option: -o <targetFolder>.");
+            {
+                try
+                {
+                    options.OutputFolder = Path.GetDirectoryName(Path.GetFullPath(options.InputPath));
+                }
+                catch (ArgumentException ex)
+                {
+                    return CliParseResult.Fail("Invalid input path '" + options.InputPath + "': " + ex.Message);
+                }
+                catch (NotSupportedException ex)
+                {
+                    return CliParseResult.Fail("Invalid input path '" + options.InputPath + "': " + ex.Message);
+                }
+            }
 
             return CliParseResult.Success(options);
         }
@@ -188,13 +211,15 @@ namespace IniUiGenerator.Cli
                 "IniUiGenerator CLI - Generate WinForms Controls, Settings, and Binders from an INI file.",
                 string.Empty,
                 "Usage:",
-                "  IniUiGenerator.Cli -i <iniFilePath> -o <targetFolder> [options]",
+                "  IniUiGenerator.Cli <iniFilePath> [-o <targetFolder>] [options]",
+                "  IniUiGenerator.Cli -i <iniFilePath> [-o <targetFolder>] [options]",
                 string.Empty,
                 "Required:",
-                "  -i, --input <path>          Path to the input .ini file.",
-                "  -o, --output <dir>          Target output directory.",
+                "  <iniFilePath>               Path to the input .ini file (positional).",
+                "  -i, --input <path>          Same as <iniFilePath>; use either one, not both.",
                 string.Empty,
                 "Options:",
+                "  -o, --output <dir>          Target output directory (default: the input file's directory).",
                 "  -n, --namespace <ns>        C# namespace for generated code (default: derived from INI filename).",
                 "  -s, --section <names>       Only generate specified section(s). Comma-separated or repeatable.",
                 "      --no-ns-folder          Write directly under <dir> instead of <dir>/<Namespace>.",

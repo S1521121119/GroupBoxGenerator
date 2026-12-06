@@ -106,9 +106,10 @@ GroupBox 內每個設定值占一列：**左邊右對齊的 Label + 右邊固定
 | `Pad` | **10** | GroupBox 外框到內容的距離（左、右、下三邊） |
 | `LabelGap` | **10** | Label 右緣到輸入控制項左緣的間隙 |
 | `CtrlWidth` | **160** | 所有輸入控制項的固定寬度 |
-| `LabelHeight` | **26** | Label 固定高度 |
-| `RowMargin` | **6** | 上一列控制項底端到下一列控制項頂端的空隙 |
-| `TopMargin` | **3** | 內容區頂端到第一列控制項的距離（上緣**不用** 10，因為標題帶已經佔了空間） |
+| `LabelHeight` | **24** | Label 固定高度；控制項對齊到 Label 的中線 |
+| `MinRowPitch` | **26** | 相鄰兩列 Label 頂端的最小距離（列距） |
+| `MinCtrlGap` | **2** | 列距至少要比最高的控制項多出的空隙 |
+| `TopMargin` | **3** | 第一列與內容區頂端的距離（上緣**不用** 10，因為標題帶已經佔了空間） |
 | `LabelSlack` | **8** | 量測 Label 文字寬度後額外加的餘裕，避免長標籤折行 |
 | `ContentTop` | **15**（預設字型） | GroupBox 標題帶高度 = `new GroupBox { Padding = Padding.Empty }.DisplayRectangle.Top` |
 
@@ -133,31 +134,34 @@ TextBox / ComboBox / NumericUpDown 會依字型自行決定高度，**指定的 
 LabelWidth = max( TextRenderer.MeasureText(LabelText, Font).Width ，只算 Visible 的列 ) + LabelSlack
 CtrlLeft   = Pad + LabelWidth + LabelGap
 
-ctrlTop        = ContentTop + TopMargin        // 預設字型 = 18
-lastCtrlBottom = ctrlTop
+maxH     = 所有 Visible 列中最高的控制項自然高度
+RowPitch = max(MinRowPitch, maxH + MinCtrlGap)                       // 整個 GroupBox 共用的固定列距
+labelTop = ContentTop + TopMargin - 2 + max(0, (maxH - LabelHeight + 1) / 2)   // 預設字型 = 16
+lastCtrlBottom = labelTop
 
 對每一列 i（依序）：
-    h = 該列控制項自然高度
+    h       = 該列控制項自然高度
+    ctrlTop = labelTop + LabelHeight/2 - h/2                         // 與 Label 共用中線；都是整數除法
+    Label.Bounds   = (Pad, labelTop, LabelWidth, LabelHeight)
     Control.Bounds = (CtrlLeft, ctrlTop, CtrlWidth, h)
-    Label.Bounds   = (Pad, ctrlTop + h/2 - LabelHeight/2, LabelWidth, LabelHeight)   // h/2 與 26/2 都是整數除法
     若 Visible：
         lastCtrlBottom = ctrlTop + h
-        ctrlTop        = lastCtrlBottom + RowMargin
+        labelTop      += RowPitch
     否則（隱藏列）：
-        座標照填（取「下一個可見列會放的位置」），但 ctrlTop 不往下推 → 不佔位
+        座標照填（取「下一個可見列會放的位置」），但 labelTop 不往下推 → 不佔位
 
 GroupBox.Width  = CtrlLeft + CtrlWidth + Pad
 GroupBox.Height = lastCtrlBottom + Pad
 UserControl.Size = GroupBox.Size
 ```
 
-Label 的 Y 位移速查（讓 Label 與控制項共用水平中線）：
+控制項的 Y 位移速查（讓控制項與 Label 共用水平中線）：
 
-| 控制項高度 | Label.Y |
+| 控制項高度 | Control.Y |
 |---|---|
-| 22 | ctrlTop − 2 |
-| 20 | ctrlTop − 3 |
-| 24 | ctrlTop − 1 |
+| 22 | labelTop + 1 |
+| 20 | labelTop + 2 |
+| 24 | labelTop |
 
 ### 計算範例
 
@@ -165,15 +169,17 @@ Section=`General`，5 個欄位，假設量得 `LabelWidth = 107`（最長為 `H
 
 `CtrlLeft = 10 + 107 + 10 = 127`
 
+`maxH = 24` → `RowPitch = max(26, 24 + 2) = 26`，第一列 `labelTop = 15 + 3 - 2 + max(0, (24 - 24 + 1) / 2) = 16`
+
 | # | Key | Kind | h | Control (X,Y,W,H) | Label (X,Y,W,H) |
 |---|---|---|---|---|---|
-| 0 | lastMacAddress | Text | 22 | 127, 18, 160, 22 | 10, 16, 107, 26 |
-| 1 | type | Enum | 20 | 127, 46, 160, 20 | 10, 43, 107, 26 |
-| 2 | hostCallLogLevel | Int | 22 | 127, 72, 160, 22 | 10, 70, 107, 26 |
-| 3 | Voltage_PA_min | Double | 22 | 127, 100, 160, 22 | 10, 98, 107, 26 |
-| 4 | enableTrace | Bool | 24 | 127, 128, 160, 24 | 10, 127, 107, 26 |
+| 0 | lastMacAddress | Text | 22 | 127, 17, 160, 22 | 10, 16, 107, 24 |
+| 1 | type | Enum | 20 | 127, 44, 160, 20 | 10, 42, 107, 24 |
+| 2 | hostCallLogLevel | Int | 22 | 127, 69, 160, 22 | 10, 68, 107, 24 |
+| 3 | Voltage_PA_min | Double | 22 | 127, 95, 160, 22 | 10, 94, 107, 24 |
+| 4 | enableTrace | Bool | 24 | 127, 120, 160, 24 | 10, 120, 107, 24 |
 
-`lastCtrlBottom = 128 + 24 = 152` → GroupBox = **297 × 162**（`127 + 160 + 10`，`152 + 10`）。
+`lastCtrlBottom = 120 + 24 = 144` → GroupBox = **297 × 154**（`127 + 160 + 10`，`144 + 10`）。
 
 ---
 
@@ -302,7 +308,7 @@ namespace CustomSetting
             this.gbxGeneral.Location = new System.Drawing.Point(0, 0);
             this.gbxGeneral.Padding = new System.Windows.Forms.Padding(0);
             this.gbxGeneral.Name = "gbxGeneral";
-            this.gbxGeneral.Size = new System.Drawing.Size(297, 162);
+            this.gbxGeneral.Size = new System.Drawing.Size(297, 154);
             this.gbxGeneral.TabIndex = 0;
             this.gbxGeneral.TabStop = false;
             this.gbxGeneral.Text = "General";
@@ -311,7 +317,7 @@ namespace CustomSetting
             // 
             this.lblLastMacAddress.Location = new System.Drawing.Point(10, 16);
             this.lblLastMacAddress.Name = "lblLastMacAddress";
-            this.lblLastMacAddress.Size = new System.Drawing.Size(107, 26);
+            this.lblLastMacAddress.Size = new System.Drawing.Size(107, 24);
             this.lblLastMacAddress.TabIndex = 0;
             this.lblLastMacAddress.Text = "Last Mac Address";
             this.lblLastMacAddress.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -320,7 +326,7 @@ namespace CustomSetting
             // 
             this.txtLastMacAddress.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtLastMacAddress.Location = new System.Drawing.Point(127, 18);
+            this.txtLastMacAddress.Location = new System.Drawing.Point(127, 17);
             this.txtLastMacAddress.Name = "txtLastMacAddress";
             this.txtLastMacAddress.Size = new System.Drawing.Size(160, 22);
             this.txtLastMacAddress.TabIndex = 1;
@@ -329,9 +335,9 @@ namespace CustomSetting
             // 
             // lblType
             // 
-            this.lblType.Location = new System.Drawing.Point(10, 43);
+            this.lblType.Location = new System.Drawing.Point(10, 42);
             this.lblType.Name = "lblType";
-            this.lblType.Size = new System.Drawing.Size(107, 26);
+            this.lblType.Size = new System.Drawing.Size(107, 24);
             this.lblType.TabIndex = 2;
             this.lblType.Text = "Type";
             this.lblType.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -346,7 +352,7 @@ namespace CustomSetting
             GENERAL_TYPE.Mock,
             GENERAL_TYPE.Real,
             GENERAL_TYPE.Sim});
-            this.cmbType.Location = new System.Drawing.Point(127, 46);
+            this.cmbType.Location = new System.Drawing.Point(127, 44);
             this.cmbType.Name = "cmbType";
             this.cmbType.Size = new System.Drawing.Size(160, 20);
             this.cmbType.TabIndex = 3;
@@ -355,9 +361,9 @@ namespace CustomSetting
             // 
             // lblHostCallLogLevel
             // 
-            this.lblHostCallLogLevel.Location = new System.Drawing.Point(10, 70);
+            this.lblHostCallLogLevel.Location = new System.Drawing.Point(10, 68);
             this.lblHostCallLogLevel.Name = "lblHostCallLogLevel";
-            this.lblHostCallLogLevel.Size = new System.Drawing.Size(107, 26);
+            this.lblHostCallLogLevel.Size = new System.Drawing.Size(107, 24);
             this.lblHostCallLogLevel.TabIndex = 4;
             this.lblHostCallLogLevel.Text = "Host Call Log Level";
             this.lblHostCallLogLevel.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -366,7 +372,7 @@ namespace CustomSetting
             // 
             this.nudHostCallLogLevel.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.nudHostCallLogLevel.Location = new System.Drawing.Point(127, 72);
+            this.nudHostCallLogLevel.Location = new System.Drawing.Point(127, 69);
             this.nudHostCallLogLevel.Maximum = new decimal(new int[] {2147483647, 0, 0, 0});
             this.nudHostCallLogLevel.Minimum = new decimal(new int[] {-2147483648, 0, 0, -2147483648});
             this.nudHostCallLogLevel.Name = "nudHostCallLogLevel";
@@ -377,9 +383,9 @@ namespace CustomSetting
             // 
             // lblVoltagePAMin
             // 
-            this.lblVoltagePAMin.Location = new System.Drawing.Point(10, 98);
+            this.lblVoltagePAMin.Location = new System.Drawing.Point(10, 94);
             this.lblVoltagePAMin.Name = "lblVoltagePAMin";
-            this.lblVoltagePAMin.Size = new System.Drawing.Size(107, 26);
+            this.lblVoltagePAMin.Size = new System.Drawing.Size(107, 24);
             this.lblVoltagePAMin.TabIndex = 6;
             this.lblVoltagePAMin.Text = "PA Minimum Voltage";
             this.lblVoltagePAMin.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -388,7 +394,7 @@ namespace CustomSetting
             // 
             this.nudVoltagePAMin.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.nudVoltagePAMin.Location = new System.Drawing.Point(127, 100);
+            this.nudVoltagePAMin.Location = new System.Drawing.Point(127, 95);
             this.nudVoltagePAMin.DecimalPlaces = 2;
             this.nudVoltagePAMin.Increment = new decimal(new int[] {1, 0, 0, 131072});
             this.nudVoltagePAMin.Maximum = new decimal(new int[] {5, 0, 0, 0});
@@ -401,9 +407,9 @@ namespace CustomSetting
             // 
             // lblEnableTrace
             // 
-            this.lblEnableTrace.Location = new System.Drawing.Point(10, 127);
+            this.lblEnableTrace.Location = new System.Drawing.Point(10, 120);
             this.lblEnableTrace.Name = "lblEnableTrace";
-            this.lblEnableTrace.Size = new System.Drawing.Size(107, 26);
+            this.lblEnableTrace.Size = new System.Drawing.Size(107, 24);
             this.lblEnableTrace.TabIndex = 8;
             this.lblEnableTrace.Text = "Enable Trace";
             this.lblEnableTrace.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -415,7 +421,7 @@ namespace CustomSetting
             this.chkEnableTrace.AutoSize = false;
             this.chkEnableTrace.Checked = false;
             this.chkEnableTrace.CheckState = System.Windows.Forms.CheckState.Unchecked;
-            this.chkEnableTrace.Location = new System.Drawing.Point(127, 128);
+            this.chkEnableTrace.Location = new System.Drawing.Point(127, 120);
             this.chkEnableTrace.Name = "chkEnableTrace";
             this.chkEnableTrace.Size = new System.Drawing.Size(160, 24);
             this.chkEnableTrace.TabIndex = 9;
@@ -429,7 +435,7 @@ namespace CustomSetting
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.Controls.Add(this.gbxGeneral);
             this.Name = "GeneralControl";
-            this.Size = new System.Drawing.Size(297, 162);
+            this.Size = new System.Drawing.Size(297, 154);
             this.gbxGeneral.ResumeLayout(false);
             this.gbxGeneral.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.nudHostCallLogLevel)).EndInit();
@@ -816,7 +822,7 @@ Description 為空時只留第一行。
 ## Step 10：自我檢查清單
 
 - [ ] UserControl 只含一個 GroupBox；GroupBox `Location (0,0)`、`Padding 0`、`Dock Fill`、尺寸 = UserControl 尺寸。
-- [ ] 所有 Label：X = 10、寬度一致（= LabelWidth）、高 26、`MiddleRight`、無 Anchor。
+- [ ] 所有 Label：X = 10、寬度一致（= LabelWidth）、高 24、`MiddleRight`、無 Anchor。
 - [ ] 所有輸入控制項：X = CtrlLeft、寬 160、高為該型別自然高度、Anchor = `Top | Left | Right`。
 - [ ] 第一列控制項 Y = ContentTop + 3（預設 18）；之後每列 Y = 上一列 Y + 上一列高度 + 6。
 - [ ] Label 與同列控制項垂直置中（Label.Y = ctrlY + h/2 − 13）。

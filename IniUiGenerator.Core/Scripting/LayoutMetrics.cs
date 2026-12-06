@@ -27,16 +27,16 @@ namespace IniUiGenerator.Core.Scripting
         public const int CtrlWidth = 160;
 
         /// <summary>Label 的固定高度。控制項會對齊到 Label 的中線。</summary>
-        public const int LabelHeight = 26;
+        public const int LabelHeight = 24;
 
         /// <summary>
         /// 相鄰兩列 Label 頂端的最小距離。各型別控制項高度不同，列距仍固定；
         /// 字型大到放不下時才依 <see cref="MeasureRowPitch"/> 加大。
         /// </summary>
-        public const int MinRowPitch = 28;
+        public const int MinRowPitch = 26;
 
         /// <summary>列距至少要比最高的控制項多出的空隙。</summary>
-        public const int MinCtrlGap = 4;
+        public const int MinCtrlGap = 2;
 
         /// <summary>
         /// 第一列距離內容區頂端的距離，取 <c>Margin.Top</c>。
